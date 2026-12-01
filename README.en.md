@@ -68,10 +68,12 @@ It is **not** an engine patch: no on-disk changes to approvals or the sandbox, a
 **Requirements**: Node >= 22.19 and the [`dsh`](https://github.com/deepseek-ai/deepseek-harness) CLI.
 
 ```bash
-dsh plugin --profile web add https://github.com/ADWMC/helm-d/releases/download/v0.7.0/helm-d.tgz
+dsh plugin --profile web add https://github.com/ADWMC/helm-d/releases/download/v0.7.1/helm-d.tgz
 dsh web
 ```
 
+> **Current fork source: `0.7.1-fork.1`**, merged from upstream `v0.7.1` (`0c30e17`). DSH NEXT / Desktop dual-layout compatibility, zero-build root installs and all five profiles are preserved. Desktop-host regression: 45 PASS + 1 SKIP (new-host contract not verified). This update synchronizes source and sealed install artifacts only; no GitHub Release was created.
+>
 > **Fork install**: this repository (Fleey/helm-deepseek-harnessn) ships its release asset as `helmd.tgz`; install the fork with a versioned URL:
 >
 > ```bash
@@ -211,20 +213,20 @@ See [architecture](docs/architecture.md) and [design principles](docs/principles
 
 | Item | Requirement |
 |---|---|
-| DSH | published versions `0.2.0-rc.1` – `0.2.2-rc.5`, plus `0.2.3-alpha.1` / `.2` (peer admission, preset generation/repair and UI tokens tested; real cold start on newer hosts not verified) |
+| DSH | published versions `0.2.0-rc.1` – `0.2.2-rc.5`, plus `0.2.3-alpha.1` / `.2` (peer/preset/UI fixtures covered; upstream verified isolated install, cold start, prompt assembly and core tools on `0.2.3-alpha.2`, not rerun for this fork; other versions not individually cold-started, real-model tasks unverified) |
 | Node | plugin `>= 22.19.0`; DSH `0.2.3-alpha.1` needs `>= 24.9.0`, `.2` needs `^24.22.3 || >= 26.13.1` |
 | Platform | Windows uses `pwsh`; Linux / macOS use `bash`; WSL via `wsl.exe` |
 
 ```bash
 # Update: remove first, then install the target version (never latest/download)
 dsh plugin --profile web remove @adwmc/helm-d
-dsh plugin --profile web add https://github.com/ADWMC/helm-d/releases/download/v0.7.0/helm-d.tgz
+dsh plugin --profile web add https://github.com/ADWMC/helm-d/releases/download/v0.7.1/helm-d.tgz
 
 # Uninstall
 dsh plugin --profile web remove @adwmc/helm-d
 ```
 
-Replace `v0.7.0` with the target Release tag; do not use `releases/latest/download/*` as a profile dependency.
+Replace `v0.7.1` with the target Release tag; do not use `releases/latest/download/*` as a profile dependency.
 
 ## Docs
 

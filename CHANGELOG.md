@@ -4,6 +4,27 @@
 完整发布注记与资产见 [GitHub Releases](https://github.com/ADWMC/helm-d/releases)。
 官方QQ群：**213266664**
 
+## [0.7.1-fork.1] — 2026-11-30（fork：同步上游 v0.7.1 — 宿主提示词契约与会话状态修复）
+
+### 同步与保留
+
+- 合并 ADWMC/helm-d 标签 `v0.7.1` 的实际提交 `0c30e17542e5d4d26ec4113f8d2ebe53fee92f1a`，保留双亲合并历史，不覆盖目标仓库已有提交。
+- 并入动态 section 的有限 `order`、字面插值与显式撤回、新版 `tools.resolve` 首轮筛选、Cordis 原始服务共享包装/卸载恢复、已消费 inbox 输入识别，以及移除五种无有效生产者的 advisory proof。
+- 保留 fork 的 DSH NEXT / Desktop 新旧 asar 布局、`original-fs` 归档读取、根 shim / 零构建 Git 安装、五档 profile 与 boost、工作台会话视图和无 Star gate 行为。
+- 根目录与主包版本统一为 `0.7.1-fork.1`；新增上游 `host-prompt-contract`，检查集 45 → 46，工具数仍为 14。README / README.en / MAINTENANCE / development 文档同步并区分上游验证与本 fork 实测。
+- 由合并后的源码重新生成密封目录与根安装副本：payload 109 文件、references 365 文件、5 档 profile；preset 延续本机桌面 rc.5 standard 基线。没有手工选用上游密封 blob 覆盖 fork。
+
+### 已验证
+
+- Node 24.21.0 / pnpm 11.7.0：`pnpm install --frozen-lockfile --ignore-scripts`、`pnpm build`（11 包）、`pnpm typecheck` 通过，lockfile 未变。
+- `pnpm test:checks`：38 PASS + 8 SKIP；`ELECTRON_RUN_AS_NODE=1 "$DSH_NODE_EXECUTABLE" scripts/checks/run-all.mjs`：45 PASS + 1 SKIP（DSH NEXT 2.0.24-next / dsh 0.2.2-rc.5）。runner 总结的 `46 PASS` 表示 46 项均无失败，不能代替真实 PASS/SKIP 计数。
+- `scripts/gen-preset.mjs` 定位到桌面扁平 asar standard 且产物不变；`build-sealed.mjs` + `verify-pack --require-sealed`：12 文件、109 封印 payload 文件、无明文 persona/references/scripts。
+
+### 未验证与发布范围
+
+- 本机宿主不具备新版 section admission / tool resolution API，`host-prompt-contract` 明确 SKIP；dsh 0.2.3-alpha.2 冷启动、真实模型端到端任务和当前用户 profile 安装未执行。
+- 本次为仓库源码与密封安装产物同步，未创建 tag / GitHub Release，未替换历史发布资产。
+
 ## [0.7.0-fork.1] — 2026-11-27（fork：合并上游 v0.7.0 — 工具清洗 + Team 移除 + DSH 0.2.2-rc.5 / 0.2.3-alpha 兼容）
 
 ### 合并
@@ -70,6 +91,22 @@
 - **版本**：`0.5.3-fork.10` → `0.6.0-fork.1`（根 + packages/helmd）；peer 范围采用上游元组分段（放行 0.2.0–0.2.2 区间全部预发布）
 
 ## [Unreleased]
+
+## [0.7.1] — 2026-11-29（fix：宿主提示词契约与会话状态修复）
+
+### 修复
+
+- 动态 Case、参考预览、建议区块统一提供有限数值 `order` 与 `interpolate: false`：修复新版宿主追加 `system/message` 时因 `order: undefined` 触发的 JSON 序列化错误；Case 目标和文档中的 `{{...}}` 保持字面文本，不再触发未知模板变量。
+- Case 解绑、预览失效及建议到期时显式清空对应区块，适配新版宿主保留已接纳区块的行为；建议不再重复写进 persona。
+- 首轮工具筛选接入新版宿主实际的 `tools.resolve` 结果，保留旧版 assembly 路径；共享服务包装按 Cordis 原始实例注册和清理，隔离会话、保留子代理完整目录，并在最后一个插件实例卸载时恢复宿主方法。
+- 按真实 inbox 消费记录识别尚待回复的用户输入，不再依赖日志末尾恰为 `user/message`；运行时上下文快照及取消的队列输入不触发新任务提示。
+- 删除无生产者、仅以工具调用代替成功结果的五种旧 advisory proof 分支；文档阅读继续使用成功阅读回执。
+
+### 验证与边界
+
+- 新增 `host-prompt-contract`，通过本机 dsh `0.2.3-alpha.2` 的真实提示词组装、接纳更新、`Session.append` 与工具解析服务验证以上契约；仅替换投影存储，不调用模型。修正档位切换检查的宿主服务初始化方式。
+- 检查集 42 → 43，工具数仍为 14。编译期 cohort 保持 `0.2.1-rc.2`；固定宿主样本覆盖不等于所有版本均已冷启动。真实模型端到端任务未验证。
+- `pnpm build` / `pnpm typecheck` 通过，`pnpm test:checks` 为 43 PASS；`repack.ps1` 与 `verify-pack --require-sealed` 通过（12 文件、109 个封印 payload 文件）。Node 26.13.1 / dsh 0.2.3-alpha.2 下隔离安装发布包并冷启动，helmd preset、首轮 4 工具、`route_task` / `read_reference` 实际执行与动态组装通过，健康接口 HTTP 200 / OK；未发起模型请求。
 
 ## [0.7.0] — 2026-11-24（工具清洗、双域自主与新版 DSH 兼容）
 

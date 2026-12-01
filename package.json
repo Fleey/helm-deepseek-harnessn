@@ -1,6 +1,6 @@
 {
   "name": "helmd",
-  "version": "0.7.0-fork.1",
+  "version": "0.7.1-fork.1",
   "private": true,
   "type": "module",
   "main": "dist/health.js",

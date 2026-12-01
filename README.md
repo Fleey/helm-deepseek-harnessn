@@ -68,10 +68,12 @@ helm-d 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) �
 **前提**：Node >= 22.19，已安装 [`dsh`](https://github.com/deepseek-ai/deepseek-harness) CLI。
 
 ```bash
-dsh plugin --profile web add https://github.com/ADWMC/helm-d/releases/download/v0.7.0/helm-d.tgz
+dsh plugin --profile web add https://github.com/ADWMC/helm-d/releases/download/v0.7.1/helm-d.tgz
 dsh web
 ```
 
+> **fork 当前源码版本：`0.7.1-fork.1`**，已合并上游 `v0.7.1`（`0c30e17`）。保留 DSH NEXT / Desktop 双布局兼容、根目录零构建安装与五档 profile；桌面宿主回归为 45 PASS + 1 SKIP（新版宿主契约未验证）。本次仅同步源码与密封安装产物，未创建 GitHub Release。
+>
 > **fork 安装**：本仓库（Fleey/helm-deepseek-harnessn）的发布资产名为 `helmd.tgz`，安装 fork 版请用版本化 URL：
 >
 > ```bash
@@ -211,20 +213,20 @@ DSH 会话头部点 `helmd 工作台`，优先打开右侧栏（sidebar 不可�
 
 | 项 | 要求 |
 |---|---|
-| DSH | `0.2.0-rc.1` – `0.2.2-rc.5` 区间内全部已发布版本，另适配 `0.2.3-alpha.1` / `.2`（peer 范围、preset 生成/自愈、UI token 经测试；新版宿主真实冷启动未验证） |
+| DSH | `0.2.0-rc.1` – `0.2.2-rc.5` 区间内全部已发布版本，另适配 `0.2.3-alpha.1` / `.2`（样本覆盖 peer、preset、UI token；上游 `0.2.3-alpha.2` 已验证隔离安装、冷启动、提示词组装及核心工具，本 fork 尚未复测该宿主；其他版本未逐一冷启动，真实模型任务未验证） |
 | Node | 插件 `>= 22.19.0`；DSH `0.2.3-alpha.1` 要求 `>= 24.9.0`，`.2` 要求 `^24.22.3 || >= 26.13.1` |
 | 平台 | Windows 用 `pwsh`；Linux / macOS 用 `bash`；WSL 通过 `wsl.exe` |
 
 ```bash
 # 更新：先卸载，再装目标版本（不要用 latest/download）
 dsh plugin --profile web remove @adwmc/helm-d
-dsh plugin --profile web add https://github.com/ADWMC/helm-d/releases/download/v0.7.0/helm-d.tgz
+dsh plugin --profile web add https://github.com/ADWMC/helm-d/releases/download/v0.7.1/helm-d.tgz
 
 # 卸载
 dsh plugin --profile web remove @adwmc/helm-d
 ```
 
-把 `v0.7.0` 换成目标 Release 的 tag；不要用 `releases/latest/download/*` 作为 profile 依赖。
+把 `v0.7.1` 换成目标 Release 的 tag；不要用 `releases/latest/download/*` 作为 profile 依赖。
 
 ## 文档
 
