@@ -72,12 +72,12 @@ dsh plugin --profile web add https://github.com/ADWMC/helm-d/releases/download/v
 dsh web
 ```
 
-> **Current fork source: `0.7.1-fork.1`**, merged from upstream `v0.7.1` (`0c30e17`). DSH NEXT / Desktop dual-layout compatibility, zero-build root installs and all five profiles are preserved. Desktop-host regression: 45 PASS + 1 SKIP (new-host contract not verified). This update synchronizes source and sealed install artifacts only; no GitHub Release was created.
+> **Current fork source: `0.7.1-fork.1`**, merged from upstream `v0.7.1` (`0c30e17`). DSH NEXT / Desktop dual-layout compatibility, zero-build root installs and all five profiles are preserved. Desktop-host regression: 45 PASS + 1 SKIP (new-host contract not verified). Install packages are published in the [v0.7.1-fork.1 Release](https://github.com/Fleey/helm-deepseek-harnessn/releases/tag/v0.7.1-fork.1).
 >
 > **Fork install**: this repository (Fleey/helm-deepseek-harnessn) ships its release asset as `helmd.tgz`; install the fork with a versioned URL:
 >
 > ```bash
-> dsh plugin --profile web add https://github.com/Fleey/helm-deepseek-harnessn/releases/download/vX.Y.Z/helmd.tgz
+> dsh plugin --profile web add https://github.com/Fleey/helm-deepseek-harnessn/releases/download/v0.7.1-fork.1/helmd.tgz
 > ```
 
 > Use a versioned URL (`vX.Y.Z`). `releases/latest/download/*` is a rolling address; as a profile dependency it makes pnpm's lockfile sha512 fail after the next release (`ERR_PNPM_TARBALL_INTEGRITY`). See [install troubleshooting](docs/install-troubleshooting.md).

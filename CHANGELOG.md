@@ -23,7 +23,9 @@
 ### 未验证与发布范围
 
 - 本机宿主不具备新版 section admission / tool resolution API，`host-prompt-contract` 明确 SKIP；dsh 0.2.3-alpha.2 冷启动、真实模型端到端任务和当前用户 profile 安装未执行。
-- 本次为仓库源码与密封安装产物同步，未创建 tag / GitHub Release，未替换历史发布资产。
+- 发布标签 `v0.7.1-fork.1`，资产为 `adwmc-helm-d-0.7.1-fork.1.tgz`、`helm-d.tgz`、`helmd.tgz`，三者逐字节一致；未替换历史发布资产。
+- `npm pack --ignore-scripts` + `node scripts/verify-pack.mjs --require-sealed --tarball dist-tgz/adwmc-helm-d-0.7.1-fork.1.tgz`：PASS，12 文件 / 109 封印 payload 文件。发布前逐文件核验 tarball 与主包内容一致，根密封产物与主包一致。
+- 三个 tgz 的 SHA-256：`7aa30655c6a8a2eed538d763e7f03b12fd149aaab920fcac93f73e72d30cd204`。本机没有 PowerShell，未直接运行 `repack.ps1`；使用同一生成器完成 preset、profile、payload 重建，随后 npm 打包并验包。
 
 ## [0.7.0-fork.1] — 2026-11-27（fork：合并上游 v0.7.0 — 工具清洗 + Team 移除 + DSH 0.2.2-rc.5 / 0.2.3-alpha 兼容）
 

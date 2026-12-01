@@ -72,12 +72,12 @@ dsh plugin --profile web add https://github.com/ADWMC/helm-d/releases/download/v
 dsh web
 ```
 
-> **fork 当前源码版本：`0.7.1-fork.1`**，已合并上游 `v0.7.1`（`0c30e17`）。保留 DSH NEXT / Desktop 双布局兼容、根目录零构建安装与五档 profile；桌面宿主回归为 45 PASS + 1 SKIP（新版宿主契约未验证）。本次仅同步源码与密封安装产物，未创建 GitHub Release。
+> **fork 当前源码版本：`0.7.1-fork.1`**，已合并上游 `v0.7.1`（`0c30e17`）。保留 DSH NEXT / Desktop 双布局兼容、根目录零构建安装与五档 profile；桌面宿主回归为 45 PASS + 1 SKIP（新版宿主契约未验证）。本版发布安装包见 [v0.7.1-fork.1 Release](https://github.com/Fleey/helm-deepseek-harnessn/releases/tag/v0.7.1-fork.1)。
 >
 > **fork 安装**：本仓库（Fleey/helm-deepseek-harnessn）的发布资产名为 `helmd.tgz`，安装 fork 版请用版本化 URL：
 >
 > ```bash
-> dsh plugin --profile web add https://github.com/Fleey/helm-deepseek-harnessn/releases/download/vX.Y.Z/helmd.tgz
+> dsh plugin --profile web add https://github.com/Fleey/helm-deepseek-harnessn/releases/download/v0.7.1-fork.1/helmd.tgz
 > ```
 
 > 安装/更新请使用带 `vX.Y.Z` 的版本化 URL。`releases/latest/download/*` 是滚动地址，写进 profile 依赖后，下次发版会让 pnpm lockfile 的 sha512 失配（`ERR_PNPM_TARBALL_INTEGRITY`）。遇到见 [安装故障排查](docs/install-troubleshooting.md)。
