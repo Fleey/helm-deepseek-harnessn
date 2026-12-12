@@ -44,6 +44,10 @@ const EXPECTED = new Set([
  *  LICENSE into a workspace package). */
 const ALLOWED_EXTRA = new Set([
   'LICENSE',
+  // Root Git-install packages include their documentation automatically in pnpm
+  // pack; these are display metadata, not runtime persona/reference sources.
+  'README.md',
+  'README.en.md',
 ])
 
 const FORBIDDEN_PREFIXES = [
@@ -161,6 +165,12 @@ function verify(pkg, source) {
 
   if (missing.length > 0) fail(`${source}: missing ${missing.join(', ')}`)
   if (unexpected.length > 0) fail(`${source}: unexpected ${unexpected.join(', ')}`)
+  if (got.has('package.json')) {
+    const manifest = JSON.parse(pkg.read('package.json'))
+    if (manifest.name === 'helmd' && (manifest.scripts || manifest.devDependencies || manifest.packageManager)) {
+      fail(`${source}: root runtime package contains development/build metadata; use pnpm run pack:root`)
+    }
+  }
 
   for (const file of got) {
     if (FORBIDDEN_PREFIXES.some((prefix) => file.startsWith(prefix))) {

@@ -23,6 +23,16 @@ pnpm test:checks
 
 > `pnpm test:checks` 依赖 `packages/helmd/dist/*.js`。刚跑过 `repack.ps1` 时先 `pnpm build`。
 
+### DSH 0.2.3-alpha.4 兼容修复
+
+- `0.7.1-fork.2` 的根安装包与主包同时声明 `engines.dsh`，保留历史范围并单独加入 `>=0.2.3-alpha.4 <0.2.3-alpha.5`，不默认准入未经验证的预发布版本。真实运行宿主是 DSH NEXT 2.0.25-next / DSH 0.2.3-alpha.4 / Node 24.22.3。
+- alpha.4 使用工具根注册表；`tools.resolve` 已删除，prompt waterfall 不再包含工具列表。新宿主的首轮工具筛选必须发生在 `getAll(agent)` / `ToolStep.capture` 前，旧接口保留兼容路径。`host-current-contract` 使用实际宿主服务验证，`host-prompt-contract` 只覆盖旧接口，其 SKIP 必须单独报告。
+- Session 类从 `dsh-session` 移到 `dsh-session-store`，新会话通过 `ArraySessionData` + `Session.fromData` 构造；测试定位器优先读取新包，仍保留旧宿主入口。
+- 桌面真实宿主检查：`ELECTRON_RUN_AS_NODE=1 "$DSH_NODE_EXECUTABLE" scripts/checks/run-all.mjs`。普通 Node 无法读取 app.asar，宿主检查的 SKIP 不证明兼容。构建 pnpm 前将所选 Node 24.22.3 的 bin 放到 PATH 前，避免 pnpm 包装器选中旧系统 Node。
+- fork.2 使用独立版本化 Release，不复用或覆盖 `0.7.1-fork.1` 历史资产；三个 tgz 为同一份免构建根安装包（`helmd`），历史 `adwmc-helm-d-*` 文件名仅为下载兼容别名。
+- 根安装包运行 `pnpm run pack:root <output-directory>` 生成：只复制已封印文件，分发 manifest 移除 scripts / devDependencies / packageManager，无需批准构建脚本。生成后执行 `node scripts/verify-pack.mjs --require-sealed --tarball <file>`；输出目录中同名包已存在时拒绝覆盖。
+- 修复包独立冷加载：`ELECTRON_RUN_AS_NODE=1 "$DSH_NODE_EXECUTABLE" scripts/check-fixed-install.mjs <sealed-package-directory>`，验证健康、兼容性、核心工具和首轮目录。脚本使用实际宿主依赖解析 fallback 与纯内存 Session；不创建 live GUI，不替代用户 profile 重启验证。
+
 ## 单一事实源
 
 | 数据 | 唯一编辑点 | 派生 |
@@ -46,9 +56,9 @@ pnpm test:checks
 ## 宿主运行时契约
 
 - 动态 section 必须通过 `literalSection()` 提供 `name`、有限数值 `order`、`text` 和 `interpolate: false`。关闭或撤回时传空文本；直接省略会使新版宿主继续保留旧指令。用户文本和参考正文不能作为宿主模板求值。
-- 新版宿主的 assembly waterfall 不再携带工具；首轮筛选改在 `tools.resolve` 的会话工具选择上生效。Cordis facade 需经 `cordis.original` 归一，按原始服务共享包装；卸载必须移除自己的筛选并在最后一个实例退出时恢复方法。旧版保留 assembly 工具路径。
+- alpha.4 的 assembly waterfall 不再携带工具，且 `tools.resolve` 已删除；首轮筛选在 `getAll(agent)` / `ToolStep.capture` 前生效。旧式宿主保留 `tools.resolve` 与 assembly 工具路径。Cordis facade 经 `cordis.original` 归一，按原始服务共享包装，通过 effect 在最后一个实例卸载时恢复方法。
 - 首轮输入从已消费 inbox 消息或旧版 `user/message` 提取，排除 runtime-context 与取消输入；不能以日志末尾事件名判断用户是否发起任务。
-- `node scripts/checks/host-prompt-contract.check.mjs` 在已安装新版宿主上验证真实组装、字面插值、接纳更新、会话追加与工具选择；无宿主或不具备新版 API 时明确 SKIP。检查集共 46 项（上游 43 项 + fork 3 项），不能把 SKIP 当作宿主验证通过。
+- `host-prompt-contract` 覆盖旧式工具选择 API；`host-current-contract` 覆盖 alpha.4 的实际根注册表、ToolStep、SessionData 与 prompt 服务。无对应宿主时明确 SKIP，已定位 alpha.4 缺必需 API 时应失败。检查集共 47 项，不能把 SKIP 当作宿主验证通过。
 - 上游 v0.7.1 发布验证（不代表本 fork 已复测）：隔离 `DSH_HOME` 中通过 `dsh plugin --profile web add <本地 tgz>` 安装，`dsh web --no-open --port 19371` 冷启动；临时诊断插件挂载 helmd 会话并实际执行 `route_task` / `read_reference`，检查首轮 4 工具与动态 assembly；携带该隔离实例自己的浏览器凭据访问 `/api/helmd/health`，结果 HTTP 200 / OK。不复用或输出操作者凭据，不触发模型请求。
 
 保护分流的历史纯函数仍在 `packages/helmd/src/protection-route.ts`，但 `protection_route` 已不注册。逆向决策读取 `native/protection-detection-methodology.md` 与 `native/packer-handling.md`，专业工具在外部执行；Case 中的 E-id 只证明已保存资料，不替代理解验证。
@@ -83,7 +93,7 @@ node scripts/gen-preset.mjs
 node scripts/verify-pack.mjs --require-sealed
 ```
 
-tarball 12 文件（封印形态）；`payload.dat` 仅含两个入口的运行时依赖闭包与预设/安装脚本，旧领域工具和领域分析模块不进入 tarball 的明文 dist 或 payload，首次导入解压。release 资产 3 个 tgz。
+主包 tarball 为 12 文件封印形态；fork.2 根安装包另含 LICENSE / README.md / README.en.md，共 15 文件。`payload.dat` 仅含两个入口的运行时依赖闭包与预设/安装脚本，旧领域工具和领域分析模块不进入 tarball 的明文 dist 或 payload，首次导入解压。release 资产为 3 个内容相同的 tgz。
 
 ## 发布门禁
 

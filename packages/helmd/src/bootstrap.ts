@@ -31,11 +31,44 @@ interface Resolver {
 type SelectionFilter = (context: { agent: AgentLike }, selection: ToolSelection) => ToolSelection
 const resolvers = new WeakMap<Resolver, { original: Resolver['resolve']; wrapped: Resolver['resolve']; filters: Set<SelectionFilter> }>()
 
+interface RootEntries {
+  getAll(scope?: unknown): readonly { name?: string }[]
+}
+type EntryFilter = (scope: unknown, entries: ReturnType<RootEntries['getAll']>) => ReturnType<RootEntries['getAll']>
+const registries = new WeakMap<RootEntries, { original: RootEntries['getAll']; wrapped: RootEntries['getAll']; filters: Set<EntryFilter> }>()
+
+/** Current hosts capture declarations from getAll before prompt assembly. Keep
+ * each caller's receiver so Cordis still supplies its registration context. */
+function filterRootEntries(target: RootEntries, filter: EntryFilter): () => void {
+  target = (target as RootEntries & { [key: symbol]: RootEntries })[Symbol.for('cordis.original')] ?? target
+  let entry = registries.get(target)
+  if (!entry) {
+    const original = target.getAll
+    const filters = new Set<EntryFilter>()
+    const wrapped: RootEntries['getAll'] = function (this: RootEntries, scope) {
+      let entries = original.call(this, scope)
+      for (const apply of filters) entries = apply(scope, entries)
+      return entries
+    }
+    entry = { original, wrapped, filters }
+    registries.set(target, entry)
+    target.getAll = wrapped
+  }
+  entry.filters.add(filter)
+  const registration = entry
+  return () => {
+    registration.filters.delete(filter)
+    if (registration.filters.size === 0 && target.getAll === registration.wrapped) {
+      target.getAll = registration.original
+      registries.delete(target)
+    }
+  }
+}
+
 /** One shared wrapper with removable listeners avoids stacking stale wrappers as
  * agent-scoped plugin instances are loaded and disposed in different orders. */
 function filterResolvedTools(target: Resolver, filter: SelectionFilter): () => void {
-  // Cordis exposes a new traced facade at each use site. Mutating the facade
-  // writes to its shadow, so normalize to the shared service before wrapping.
+  // Use the shared service identity, not a new Cordis facade per access.
   target = (target as Resolver & { [key: symbol]: Resolver })[Symbol.for('cordis.original')] ?? target
   let entry = resolvers.get(target)
   if (!entry) {
@@ -141,13 +174,17 @@ export function applyBootstrapFilter(ctx: Context, config: BootstrapConfig = {})
 
   const ownedAgents = new WeakSet<AgentLike>()
   const host = ctx as unknown as {
-    tools?: Resolver
+    tools?: Partial<Resolver & RootEntries>
     on(name: string, callback: (payload: { agent?: AgentLike }) => void): void
   }
   host.on('agent/created', ({ agent }) => { if (agent) ownedAgents.add(agent) })
   const resolver = host.tools
+  const retainCleanup = (cleanup: () => void): void => {
+    if (typeof ctx.effect === 'function') ctx.effect(() => cleanup)
+    else host.on('dispose', cleanup)
+  }
   if (typeof resolver?.resolve === 'function') {
-    const cleanup = filterResolvedTools(resolver, ({ agent }, selection) => {
+    const cleanup = filterResolvedTools(resolver as Resolver, ({ agent }, selection) => {
       if (!ownedAgents.has(agent) || isPromoted(agent)) return selection
       const visible = selection.view(agent)
       const selected = applyBootstrap({ tools: [...visible.keys()].map(name => ({ name })) })
@@ -157,7 +194,17 @@ export function applyBootstrapFilter(ctx: Context, config: BootstrapConfig = {})
         view: (scope: unknown) => new Map([...selection.view(scope)].filter(([name]) => allowed.has(name))),
       })
     })
-    host.on('dispose', cleanup)
+    retainCleanup(cleanup)
+  } else if (typeof resolver?.getAll === 'function') {
+    const cleanup = filterRootEntries(resolver as RootEntries, (scope, entries) => {
+      if (scope === null || typeof scope !== 'object' || !ownedAgents.has(scope as AgentLike) || isPromoted(scope as AgentLike)) return entries
+      // PTC roots expose their program entry, not the tools bound inside it.
+      // Do not try to turn those bindings into directly callable declarations.
+      if (entries.some(tool => tool.name === 'run_code')) return entries
+      const selected = applyBootstrap({ tools: [...entries] })
+      return selected.tools ?? entries
+    })
+    retainCleanup(cleanup)
   }
 
   registerAssemblyListener(ctx, {

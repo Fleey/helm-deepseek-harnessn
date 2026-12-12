@@ -77,6 +77,8 @@ export function hostSessionEntry() {
   // node_modules — no `@deepseek-ai/dsh/node_modules` nesting — so probe both
   // tails per root.
   const tails = [
+    ['@deepseek-ai', 'dsh-session-store', 'lib', 'index.js'],
+    ['@deepseek-ai', 'dsh', 'node_modules', '@deepseek-ai', 'dsh-session-store', 'lib', 'index.js'],
     SESSION_TAIL,
     ['@deepseek-ai', 'dsh-session', 'lib', 'index.js'],
   ]
@@ -163,10 +165,14 @@ export async function loadArtifacts() {
   const entry = hostSessionEntry()
   if (entry === null || !distReady()) return null
   const built = (name) => import(pathToFileURL(join(distDir, name)).href)
+  const host = await import(pathToFileURL(entry).href)
+  const definitions = entry.replace(/\\/g, '/').includes('/dsh-session-store/')
+    ? await import(pathToFileURL(join(dirname(entry), '..', '..', 'dsh-session', 'lib', 'index.js')).href)
+    : host
   return {
     hostEntry: entry,
     distDir,
-    host: await import(pathToFileURL(entry).href),
+    host: { ...definitions, ...host },
     log: await built('session-log.js'),
     assembly: await built('prompt-assembly.js'),
     bootstrap: await built('bootstrap.js'),

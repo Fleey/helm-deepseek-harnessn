@@ -28,4 +28,15 @@ await report.check('the capsule declares every React hook before its early retur
   }
 })
 
+await report.check('CaseTab keeps the same hooks when a session binds or closes a case', () => {
+  const start = source.indexOf('function CaseTab(props)')
+  const end = source.indexOf('function ToolsTab(props)', start)
+  assert.ok(start >= 0 && end > start, 'CaseTab boundaries must be locatable')
+  const body = source.slice(start, end)
+  const guard = body.indexOf('if (!cd || !cd.active)')
+  const hooks = [...body.matchAll(/React\.(?:useState|useRef|useEffect|useMemo|useCallback|useLayoutEffect)\s*\(/g)]
+  assert.equal(hooks.length, 4)
+  for (const hook of hooks) assert.ok(hook.index < guard, `${hook[0]} must run before the inactive-case guard`)
+})
+
 report.finish()

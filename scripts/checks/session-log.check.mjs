@@ -3,6 +3,8 @@
 // 0.1.2-alpha.4 removed `Session.events`) fails here instead of silently degrading
 // helm-d's hooks to "no events" inside a live session.
 import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
+import { pathToFileURL } from 'node:url'
 import { loadArtifacts } from './artifacts.mjs'
 import { createReporter, skip } from './reporter.mjs'
 import { event } from './session-event-fixture.mjs'
@@ -15,7 +17,20 @@ const report = createReporter('session-log')
 console.log(`session-log: host=${seam.hostEntry}`)
 
 // 1. Accessor: the current host exposes snapshotEvents() and no longer `events`.
-const session = seam.host.Session.create(seam.host.SessionId('session-probe-seam'), [], undefined, 0)
+let data
+const id = seam.host.SessionId('session-probe-seam')
+const session = typeof seam.host.Session.create === 'function'
+  ? seam.host.Session.create(id, [], undefined, 0)
+  : await (async () => {
+    const requireHost = createRequire(seam.hostEntry)
+    const { ArraySessionData } = await import(pathToFileURL(requireHost.resolve('@deepseek-ai/dsh-session-data')).href)
+    const header = seam.host.buildSessionHeader(id)
+    data = new ArraySessionData(seam.host.checkSessionLog(id, header, [], 0, 'create'))
+    const created = seam.host.Session.fromData(data, { mode: 'create' })
+    // New fresh data has no implicit seed marker. Record an explicit real event.
+    created.append('turn/start', { turn: 1 })
+    return created
+  })()
 await report.check('host Session exposes snapshotEvents()', () => {
   assert.equal(typeof session.snapshotEvents, 'function')
 })
@@ -68,4 +83,5 @@ await report.check('an empty newest assistant event stays empty', () => {
   assert.equal(latestEventText([assistant, empty], ASSISTANT_MESSAGE), '')
 })
 
+if (data) await data.close()
 report.finish()

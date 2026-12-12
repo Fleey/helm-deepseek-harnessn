@@ -29,6 +29,8 @@ pnpm test:checks
 node scripts/verify-pack.mjs --require-sealed
 ```
 
+fork 根安装包可用原有 Node 生成器完成封印后执行 `pnpm run pack:root <output-directory>`，再用 `verify-pack --require-sealed --tarball <file>` 校验。该分发包去掉开发脚本且内部包名为 `helmd`；三个 Release 文件名是同内容别名，不再代表不同包。
+
 报告结果时写清"跑了什么、看到什么、还有什么没验证"。不要把未运行的检查写成 PASS。
 
 ## 3. 代码规则

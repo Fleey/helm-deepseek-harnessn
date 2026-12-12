@@ -143,7 +143,14 @@ try {
     // fails with ENOENT, so read through original-fs and write the raw image.
     rawFs.writeFileSync(join(resources, 'app.asar'), archiveBytes(archive))
     const presetProbe = join(anchor, 'preset.patch.yml')
-    copyFileSync(join(distDir, '..', 'preset.generated.patch.yml'), presetProbe)
+    // The archive is pinned to rc.5, while the release baseline may target a
+    // newer host. Generate its matching preset instead of mixing both versions.
+    const matching = join(anchor, 'matching-preset')
+    execFileSync(process.execPath, [join(here, '..', 'gen-preset.mjs'), '--out', matching], {
+      encoding: 'utf8',
+      env: { ...process.env, DSH_HOST_STANDARD_YML: join(fixtures, newest.standard.fixture), DSH_HOST_VERSION: newest.version },
+    })
+    copyFileSync(join(matching, 'preset.generated.patch.yml'), presetProbe)
     const probe = join(anchor, 'probe.mjs')
     writeFileSync(probe, [
       "import { pathToFileURL } from 'node:url'",

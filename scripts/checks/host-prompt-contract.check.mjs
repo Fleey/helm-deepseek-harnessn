@@ -19,7 +19,7 @@ try {
   ;({ Context } = await import(pathToFileURL(hostRequire.resolve('@deepseek-ai/cordis'))))
 } catch (error) { skip('host-prompt-contract', `host services unavailable: ${error.message}`) }
 if (typeof SystemPrompt.prototype.systemUpdates !== 'function' || typeof ToolsService.prototype.resolve !== 'function') {
-  skip('host-prompt-contract', 'installed host predates section admission / tool resolution; legacy paths covered separately')
+  skip('host-prompt-contract', 'legacy section-admission / tools.resolve API unavailable; root-registry hosts use host-current-contract')
 }
 const home = mkdtempSync(join(tmpdir(), 'helmd-host-contract-'))
 process.env.DSH_HOME = home

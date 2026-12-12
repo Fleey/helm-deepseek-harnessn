@@ -590,6 +590,11 @@ exports.apply = function apply(ctx) {
 
 	// ── Tab 1: Case ──────────────────────────────────────────────
 	function CaseTab(props) {
+		// A live case can appear or disappear without remounting this tab.
+		var severityFilterState = React.useState("all"); var severityFilter = severityFilterState[0]; var setSeverityFilter = severityFilterState[1];
+		var statusFilterState = React.useState("all"); var statusFilter = statusFilterState[0]; var setStatusFilter = statusFilterState[1];
+		var findingBusyState = React.useState(""); var findingBusy = findingBusyState[0]; var setFindingBusy = findingBusyState[1];
+		var expandedState = React.useState({}); var expandedDetails = expandedState[0]; var setExpandedDetails = expandedState[1];
 		var cd = props.caseData;
 		if (!cd || !cd.active) {
 			var recent = Array.isArray(cd && cd.cases) ? cd.cases : [];
@@ -645,10 +650,6 @@ exports.apply = function apply(ctx) {
 		var hyps = cd.hypotheses || [];
 		var findings = Array.isArray(props.findings) ? props.findings : [];
 		var evidence = Array.isArray(props.evidence) ? props.evidence : [];
-		var severityFilterState = React.useState("all"); var severityFilter = severityFilterState[0]; var setSeverityFilter = severityFilterState[1];
-		var statusFilterState = React.useState("all"); var statusFilter = statusFilterState[0]; var setStatusFilter = statusFilterState[1];
-		var findingBusyState = React.useState(""); var findingBusy = findingBusyState[0]; var setFindingBusy = findingBusyState[1];
-		var expandedState = React.useState({}); var expandedDetails = expandedState[0]; var setExpandedDetails = expandedState[1];
 		var severityRank = { critical: 5, high: 4, medium: 3, low: 2, info: 1 };
 		var visibleFindings = findings
 			.filter(function (f) { return (severityFilter === "all" || f.severity === severityFilter) && (statusFilter === "all" || f.status === statusFilter); })

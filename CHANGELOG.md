@@ -4,6 +4,32 @@
 完整发布注记与资产见 [GitHub Releases](https://github.com/ADWMC/helm-d/releases)。
 官方QQ群：**213266664**
 
+## [0.7.1-fork.2] — 2026-12-12（DSH 0.2.3-alpha.4 兼容修复）
+
+### 修复
+
+- 同步根 Git 安装入口 `helmd` 与主包的版本、peer 和 `engines.dsh`；在历史范围外单独加入 `>=0.2.3-alpha.4 <0.2.3-alpha.5`，Cordis / Schemastery 准入实际安装的 alpha.3。没有版本豁免，也没有准入未经验证的 alpha.3/alpha.5 宿主。
+- 为 alpha.4 的工具根注册表提供首轮工具筛选；旧 `tools.resolve` 与旧 prompt assembly 兼容路径保留。新增 `host-current-contract`，不以旧检查的 SKIP 替代实际宿主证明。
+- CaseTab 的四个 React Hook 移到 inactive-case 分支前，避免案件绑定状态变化时 Hook 顺序不一致；子包 Client 与根 shim 同步。
+- 测试 Session 定位优先使用 `dsh-session-store`，新宿主按 `ArraySessionData` / `Session.fromData` 构造，保留历史 `Session.create` 路径。
+- `host-asar` 自锚定测试为固定 rc.5 归档生成对应 preset，不再与 alpha.4 发布基线混用；新版发布 preset 变化不会产生虚假自锚定失败。
+- 根分发包去掉开发脚本、devDependencies 与 packageManager，新增 `pack:root` 生成器和分发门禁；Git 源码保留开发命令。三个 Release tgz 是同一份 `helmd` 根安装包，历史 `adwmc-helm-d-*` 资产名仅保留为下载兼容别名。
+
+### 验证
+
+- 原兼容性拒绝已用运行宿主的 `evaluatePluginCompatibility` 复现，修改后根入口与主包均通过、无需 exemption；CaseTab 新回归先失败后通过。
+- Node 24.22.3 / pnpm 11.7.0：`pnpm build`（11 包）与 `pnpm typecheck` 通过；普通 Node 检查集 38 PASS + 9 SKIP，实际 Electron 44.11.5 / DSH 0.2.3-alpha.4 检查集 46 PASS + 1 SKIP（旧工具接口检查）。新 root-registry 检查 7 项 PASS，未将 SKIP 计成实际 PASS。
+- 重新生成当前宿主 preset（指纹 `c218f397bd59…`）、profiles 与 payload；免构建根分发包 15 文件 / 109 封印 payload 文件通过 `verify-pack --require-sealed`。`pack-root.mjs` 去掉分发 manifest 的开发脚本，未批准任何安装构建脚本。本机未运行 Windows 专用 `repack.ps1`，使用同一 Node 生成器。
+- 修复包独立冷加载通过：兼容性无 exemption、health `OK`、14 工具、skill_catalog 与 read_reference 成功、首轮 4 工具；使用实际安装宿主依赖 fallback，不等于完整 profile 冷启动或真实模型任务。
+- 本地 desktop profile 安装已由插件管理器完成，最终返回 `restart-required`（unmanaged-plugin）：遇到此结果须完全退出并重新打开 DSH，不是只刷新网页。本次没有结束用户会话；实时 UI、完整 profile 冷启动与真实模型任务未验证。
+
+### 发布与升级
+
+- 标签为 `v0.7.1-fork.2`；上传 `adwmc-helm-d-0.7.1-fork.2.tgz`、`helm-d.tgz`、`helmd.tgz`，三者逐字节相同。不替换旧 Release，不上传 installer。
+- 三个 tgz 的 SHA-256 均为 `f95bcd01b0a8aba0ce6aa0aa56cbec106526e5b219056e06c414f8cb03c12f13`；逐文件核对运行时内容与根源码生成物一致，分发 manifest 的包名为 `helmd`、版本 `0.7.1-fork.2`，无开发脚本。
+- 使用 `https://github.com/Fleey/helm-deepseek-harnessn/releases/download/v0.7.1-fork.2/helmd.tgz` 安装或更新；新资产包名为 `helmd`，旧 `@adwmc/helm-d` 安装须先移除旧包。无需版本豁免或安装构建批准。
+- 推荐使用 Release tgz；直接 `github:` 安装仍读取仓库开发 manifest，可能触发 pnpm 构建许可门禁，不属于免脚本分发路径。
+
 ## [0.7.1-fork.1] — 2026-11-30（fork：同步上游 v0.7.1 — 宿主提示词契约与会话状态修复）
 
 ### 同步与保留

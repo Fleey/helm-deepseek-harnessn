@@ -11,7 +11,9 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import semver from 'semver'
 import { repoRoot } from './artifacts.mjs'
 import { createReporter } from './reporter.mjs'
@@ -19,11 +21,45 @@ import { createReporter } from './reporter.mjs'
 const report = createReporter('peer-range')
 const manifest = JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures', 'dsh-host-manifest.json'), 'utf8'))
 const pkg = JSON.parse(readFileSync(join(repoRoot, 'packages', 'helmd', 'package.json'), 'utf8'))
+const rootPkg = JSON.parse(readFileSync(join(repoRoot, 'package.json'), 'utf8'))
 
 const SEMANTICS = [
   ['plain node-semver', false],
   ['includePrerelease', true],
 ]
+
+await report.check('Git-install root and workspace package share version, peers and DSH requirements', () => {
+  assert.equal(rootPkg.version, pkg.version)
+  assert.deepEqual(rootPkg.peerDependencies, pkg.peerDependencies)
+  assert.equal(rootPkg.engines.dsh, pkg.engines.dsh)
+  assert.deepEqual(rootPkg.files, pkg.files, 'root tarball must use the same sealed distribution allowlist')
+  assert.equal(pkg.engines.dsh, pkg.peerDependencies['@deepseek-ai/dsh-settings'])
+})
+
+await report.check('current desktop DSH alpha.4 and its prerelease dependencies are explicitly admitted', () => {
+  for (const plugin of [rootPkg, pkg]) {
+    for (const [label, includePrerelease] of SEMANTICS) {
+      for (const range of [plugin.engines.dsh, plugin.peerDependencies['@deepseek-ai/dsh-settings'], plugin.peerDependencies['@deepseek-ai/dsh-tools']]) {
+        assert.ok(semver.satisfies('0.2.3-alpha.4', range, { includePrerelease }), label + ': ' + range)
+      }
+      assert.ok(semver.satisfies('4.2.0-alpha.3', plugin.peerDependencies['@deepseek-ai/cordis'], { includePrerelease }))
+      assert.ok(semver.satisfies('3.20.0-alpha.3', plugin.peerDependencies['@deepseek-ai/schemastery'], { includePrerelease }))
+    }
+  }
+})
+
+if (process.versions.electron && process.env.DSH_INSTALL_DIR) {
+  await report.check('running DSH compatibility evaluator accepts both entry packages without exemptions', async () => {
+    const requireHost = createRequire(join(process.env.DSH_INSTALL_DIR, 'package.json'))
+    const { evaluatePluginCompatibility, getDshRuntimeVersion } = await import(pathToFileURL(requireHost.resolve('@deepseek-ai/dsh-app-boot')).href)
+    assert.equal(getDshRuntimeVersion(), '0.2.3-alpha.4', 'run this check with the verified alpha.4 desktop runtime')
+    for (const plugin of [rootPkg, pkg]) assert.equal(evaluatePluginCompatibility(plugin), undefined)
+    const stale = { ...rootPkg, engines: { node: rootPkg.engines.node }, peerDependencies: { '@deepseek-ai/dsh-tools': '>=0.2.0-rc.1 <0.2.3-0' } }
+    assert.equal(evaluatePluginCompatibility(stale).exempted, false, 'original refusal must still reproduce')
+  })
+} else {
+  console.log('  SKIP running DSH compatibility evaluator (requires Electron RunAsNode and DSH_INSTALL_DIR)')
+}
 
 await report.check('every in-interval host version is admitted by the dsh-settings / dsh-tools peers under both semantics', () => {
   const problems = []
@@ -60,7 +96,7 @@ await report.check('cordis / schemastery peers admit every version a host tree c
 
 await report.check('versions beyond the interval stay excluded under both semantics', () => {
   const range = pkg.peerDependencies['@deepseek-ai/dsh-settings']
-  for (const version of ['0.2.3-alpha.3', '0.2.3-rc.1', '0.2.3-0', '0.2.3', '0.3.0']) {
+  for (const version of ['0.2.3-alpha.3', '0.2.3-alpha.5', '0.2.3-rc.1', '0.2.3-0', '0.2.3', '0.3.0']) {
     for (const [label, loose] of SEMANTICS) {
       assert.equal(semver.satisfies(version, range, { includePrerelease: loose }), false,
         `${version} must not be admitted under ${label}: ${range}`)

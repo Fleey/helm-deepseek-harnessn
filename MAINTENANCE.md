@@ -39,7 +39,9 @@
 - **验证深度（如实）**：peer 准入（两种 semver 语义）、preset 生成与跨宿主自愈（9 份唯一 standard）、UI token（7 份唯一契约）经样本回归。上游 v0.7.1 在 Node 26.13.1 / dsh 0.2.3-alpha.2 上验证真实提示词/工具服务及发布包隔离安装、冷启动、核心工具执行，健康接口 HTTP 200 / OK；这不代表 fork 已完成该宿主冷启动。fork 的本次验证结果见 CHANGELOG 的 `0.7.1-fork.1` 条目；其他样本未逐一冷启动，真实模型任务未验证。
 - **编译期 cohort 保持 `0.2.1-rc.2`**：区间内插件 API 面（`defineTool` / cordis `Context` / schemastery）跨代稳定，编译期与运行时解耦；cohort 只影响类型与 lockfile，不构成运行时兼容面。
 - **桌面版（Electron）**：宿主树打包在 `resources/app.asar` 内，两种布局——DSH NEXT 2.0.23+（dsh 0.2.2-rc.2+）CLI 包即归档根，standard 在 `app.asar/node_modules/@deepseek-ai/dsh-web-app/presets/…`（扁平，探测时优先）；老 DeepSeek Harness 构建在 `app.asar/dsh/node_modules/…`（asarUnpack 只解原生模块），npm/PATH 探测都看不到。`locateHostStandard()` 先探桌面归档：宿主自身可执行文件旁（`<dirname(process.execPath)>/resources/app.asar`，`ELECTRON_RUN_AS_NODE` 下 `process.execPath` 仍是打包后的 exe）与 Electron 的 `process.resourcesPath/app.asar` 优先，其后是 `%LOCALAPPDATA%\Programs\dsh-desktop-next`、`/Applications/DSH NEXT.app` 等 DSH NEXT / DSH Desktop 默认根与老 productName `DeepSeek Harness`，再到 bundled CLI 所在 PATH 条目上溯三级；命中后以 `archive!entry` 形式返回并由零依赖 asar 读取器读取；`DSH_DESKTOP_APP_ASAR` 可显式钉一个归档。**Electron 进程内 `node:fs` 会把一切含 `.asar` 的路径虚拟化**（读归档本体报 ENOENT / Invalid package），归档字节一律经 `original-fs`（`process.getBuiltinModule`）读取，普通 Node 不受影响。失败不抛，按未定位处理。自定义安装根（如 `D:\…`）靠自锚定即可命中，不需要手工 pin。
-- **新区间边界**：`0.2.3-alpha.3`、`0.2.3-rc.1` / `0.3.0` 起仍显式排除；alpha.2 要求宿主 Node `^24.22.3 || >=26.13.1`。新标准从发布包取得并校验 hash，独立桌面 asar 快照仍固定在 0.2.2-rc.5；上游 alpha.2 的冷启动实测不代表区间外兼容。
+- **新区间边界**：fork.2 在历史范围之外单独声明 `>=0.2.3-alpha.4 <0.2.3-alpha.5`；未经验证的 alpha.3、alpha.5 和 rc/stable 不准入。根 Git 入口与主包的 `engines.dsh`、DSH peers 和版本号必须同步，`peer-range` 同时测试两者并在 Electron 下调用实际宿主的兼容性判定。独立桌面 asar 快照仍固定在 0.2.2-rc.5；当前 alpha.4 运行时集成由 `host-current-contract` 覆盖，不能把旧 API 的 SKIP 算成 PASS。
+- **根安装包白名单**：根 `package.json.files` 与主包相同；pnpm pack 可额外自动附带 LICENSE / README.md / README.en.md，验包器明确允许这些展示文档，仍拒绝明文 src/references/presets/profiles/scripts 与 `.real/`。
+- **免构建分发**：`pnpm run pack:root <output-directory>` 从已封印根入口打包；分发 manifest 不含开发 scripts、devDependencies 或 packageManager，安装无需批准构建。仓库开发 manifest 保留这些字段。
 
 ## 2. 发布流程（checklist 式）
 
@@ -50,7 +52,7 @@ git status --porcelain            # 必须干净
 # 0.5 检查（必须在封包前跑：build-sealed 会把 dist 移进 .real，检查只认明文 dist）
 pnpm build
 pnpm typecheck
-pnpm test:checks                  # fork 当前检查集 46 项；任何 SKIP 单独记录
+pnpm test:checks                  # fork 当前检查集 47 项；任何 SKIP 单独记录
 
 # 1. bump 版本号（唯一位置）
 node -e "const fs=require('fs');const p='packages/helmd/package.json';const pkg=JSON.parse(fs.readFileSync(p,'utf8'));pkg.version='X.Y.Z';fs.writeFileSync(p,JSON.stringify(pkg,null,2)+'\n')"
@@ -201,7 +203,7 @@ PR #2708        已合并 (2026-08-23)
 - [ ] `pnpm test:checks` 全部绿（自动跑 `scripts/checks/*.check.mjs`；host seam 那几份直接跑在宿主真实 `dsh-session` 包上，宿主换访问器即红，不必等真机会话才暴露）
 - [ ] 手工验收脚本（不进 run-all，按需跑）：`node scripts/checks/session-timing.mjs`（解压 session.v3.jsonl.zstd 做 step/turn 耗时归因）
 - [ ] mock-ctx 工具数与 README/registry 一致（由 `pnpm test:checks` 的 `tool-catalog` 机械核对，无需手数）
-- [ ] `repack` 后 tgz 为 12 文件封印形态：`payload.dat` 仅含运行时 `.real/` 模块与预设/安装脚本（不含旧领域工具或领域脚本），不含 `presets/persona.txt`、`presets/profiles/`、明文 `scripts/`；含 `preset.generated.patch.yml` + `presets/preset.yml` + `presets/profiles.dat`，且**不再**含任何 `agent.cordis.yml`
+- [ ] `repack` 后主包 tgz 为 12 文件封印形态；fork.2 `pack:root` 加上 LICENSE / README.md / README.en.md 为 15 文件，分发 manifest 无开发脚本。`payload.dat` 仅含运行时 `.real/` 模块与预设/安装脚本（不含旧领域工具或领域脚本），不含 `presets/persona.txt`、`presets/profiles/`、明文 `scripts/`；含 `preset.generated.patch.yml` + `presets/preset.yml` + `presets/profiles.dat`。
 - [ ] `verify-pack --require-sealed` 解封 `payload.dat`，确认 `scripts/gen-preset.mjs` / `setup-preset.{ps1,sh}` 与两个真实入口都在（缺失即红）
 - [ ] setup-preset 从安装位置跑通，输出 `unchanged:`（即与仓库产物逐字节一致）
 - [ ] `dsh web --dump-config` 里出现 `- id: preset-helmd` / `config: id: helmd` / 末行 `@adwmc/helm-d/agent`，且 preset 的 plugins 行集合 = 宿主 standard 行 + `helmd`（0.1.7 的挂载证明，不需要开真机会话）
