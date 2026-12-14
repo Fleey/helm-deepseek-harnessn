@@ -29,7 +29,10 @@ try {
   delete pkg.packageManager
   writeFileSync(join(stage, 'package.json'), JSON.stringify(pkg, null, 2) + '\n')
   mkdirSync(destination, { recursive: true })
-  execFileSync(process.execPath, [pnpm, 'pack', '--pack-destination', destination], { cwd: stage, stdio: 'inherit' })
+  // npm_execpath may name pnpm.cjs or the standalone @pnpm/exe binary.
+  const packArgs = ['pack', '--pack-destination', destination]
+  const script = /\.(?:c|m)?js$/i.test(pnpm)
+  execFileSync(script ? process.execPath : pnpm, script ? [pnpm, ...packArgs] : packArgs, { cwd: stage, stdio: 'inherit' })
 } finally {
   if (dirname(stage) !== tmpdir() || !stage.startsWith(join(tmpdir(), 'helmd-root-pack-'))) throw new Error('Invalid owned staging directory')
   rmSync(stage, { recursive: true, force: true })

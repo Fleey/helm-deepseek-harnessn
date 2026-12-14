@@ -4,6 +4,31 @@
 完整发布注记与资产见 [GitHub Releases](https://github.com/ADWMC/helm-d/releases)。
 官方QQ群：**213266664**
 
+## [0.7.1-fork.3] — 2026-12-13（DSH 0.3.0-rc.1 兼容修复）
+
+### 修复
+
+- 根 Git 入口与主包同步为 `0.7.1-fork.3`，在历史范围外精确准入 `0.3.0-rc.1`，同时接受实际 Cordis `4.2.0` / Schemastery `3.20.0`；其他未验证版本仍拒绝，无版本豁免。
+- 工作台 `/api/helmd/tools` 改用新版 `getAll()`，保留旧 `schemas()` 分支；MCP 发现用 `getAll(exec.agent)` 保持 scope，枚举失败明确报告。两项新回归在旧实现上失败。
+- 真实宿主检查和独立冷加载按服务生命周期挂载内存 SessionData、SessionStore、Projection 和 Prompt，绑定 ArraySessionData 创建服务；新增真实 root 的工作台/MCP 枚举检查，不将旧接口 SKIP 算成兼容证明。
+- 预设继续由当前宿主 standard 生成，根 shim 与封印分发文件继续由既有生成器同步，不手改生成物。
+- 根打包脚本区分 `pnpm.cjs` 和独立 `@pnpm/exe`，不再把本机 pnpm 原生可执行文件交给 Node 解析。
+
+### 验证
+
+- Node 24.22.3 / pnpm 11.7.0：`pnpm build`（11 个 workspace 子包）和 `pnpm typecheck` 退出码 0；`pnpm test:checks` 为 38 PASS + 9 SKIP。实际 Electron 44.11.5 / DSH 0.3.0-rc.1 的检查集为 46 PASS + 1 旧工具接口 SKIP，退出码 0。
+- 实际宿主兼容性 evaluator 接受根入口和主包，无 exemption；仍拒绝旧 fork.2 范围。工作台与 MCP 发现的新回归在旧实现上失败、修复后通过，真实 root 检查覆盖部署级列表与 Agent scope 隔离。
+- `verify-pack --require-sealed --tarball ...`：15 个文件 / 112 个封印 payload 文件，无明文 persona/references/scripts；分发 manifest 无开发 scripts / devDependencies / packageManager。独立 pnpm executable 和 pnpm.cjs 两条封包调用路径均通过。
+- 全新解包与重复加载：health OK、14 个 helmd 工具、首轮 bash/read/read_reference/route_task，skill_catalog 与 read_reference 成功；使用实际宿主依赖 fallback 和内存 Session，不等于完整 profile 冷启动。
+- 本地 desktop profile 由插件管理器更新，返回 applied / warnings 空；helmd-health 与 preset-helmd 行 active。不直接修改 profile 文件，也没有结束用户会话。
+- 未验证：实时 GUI/真实模型端到端任务、完整用户 profile 冷启动、Windows 实机。本机未运行 Windows 专用 repack.ps1，使用相同 Node 生成器重建并验包。
+
+### 发布与升级
+
+- 独立标签 `v0.7.1-fork.3`；三个 tgz 是相同的免构建根安装包，内部包名为 `helmd`：`adwmc-helm-d-0.7.1-fork.3.tgz`、`helm-d.tgz`、`helmd.tgz`。不替换 fork.2 历史资产，不上传 installer。
+- 安装或升级使用 `https://github.com/Fleey/helm-deepseek-harnessn/releases/download/v0.7.1-fork.3/helmd.tgz`；旧包名为 `@adwmc/helm-d` 时先移除旧包。若管理器要求 restart-required，完全退出并重开 DSH，而非只刷新网页。
+- 推荐 Release tgz；直接 github 安装仍读取开发 manifest，可能触发 pnpm 构建许可门禁。精确准入当前已验证宿主，不用版本豁免替代后续版本适配。
+
 ## [0.7.1-fork.2] — 2026-12-12（DSH 0.2.3-alpha.4 兼容修复）
 
 ### 修复

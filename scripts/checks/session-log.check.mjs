@@ -8,6 +8,7 @@ import { pathToFileURL } from 'node:url'
 import { loadArtifacts } from './artifacts.mjs'
 import { createReporter, skip } from './reporter.mjs'
 import { event } from './session-event-fixture.mjs'
+import { mountHostHarness } from './host-harness.mjs'
 
 const seam = await loadArtifacts()
 if (seam === null) skip('session-log', 'need packages/helmd/dist and an installed @deepseek-ai/dsh')
@@ -18,14 +19,15 @@ console.log(`session-log: host=${seam.hostEntry}`)
 
 // 1. Accessor: the current host exposes snapshotEvents() and no longer `events`.
 let data
+let services
 const id = seam.host.SessionId('session-probe-seam')
 const session = typeof seam.host.Session.create === 'function'
   ? seam.host.Session.create(id, [], undefined, 0)
   : await (async () => {
     const requireHost = createRequire(seam.hostEntry)
-    const { ArraySessionData } = await import(pathToFileURL(requireHost.resolve('@deepseek-ai/dsh-session-data')).href)
-    const header = seam.host.buildSessionHeader(id)
-    data = new ArraySessionData(seam.host.checkSessionLog(id, header, [], 0, 'create'))
+    const { Context } = await import(pathToFileURL(requireHost.resolve('@deepseek-ai/cordis')).href)
+    services = await mountHostHarness(new Context(), requireHost)
+    data = services.dataFor(id)
     const created = seam.host.Session.fromData(data, { mode: 'create' })
     // New fresh data has no implicit seed marker. Record an explicit real event.
     created.append('turn/start', { turn: 1 })
@@ -84,4 +86,5 @@ await report.check('an empty newest assistant event stays empty', () => {
 })
 
 if (data) await data.close()
+if (services) await services.dispose()
 report.finish()

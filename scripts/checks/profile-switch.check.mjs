@@ -7,8 +7,10 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { createRequire } from 'node:module'
 import { distDir, hostSessionEntry } from './artifacts.mjs'
 import { createReporter, skip } from './reporter.mjs'
+import { mountHostHarness } from './host-harness.mjs'
 
 // fork: switchProfile/installPersona live in persona.js (gate.js was removed with the star gate)
 for (const name of ['persona.js', 'profile.js', 'catalog.js']) {
@@ -106,15 +108,12 @@ const hostCordis = hostModules === null ? null : join(hostModules, 'cordis', 'li
 const hostPrompt = hostModules === null ? null : join(hostModules, 'dsh-system-prompt', 'lib', 'index.js')
 if (hostCordis !== null && hostPrompt !== null && existsSync(hostCordis) && existsSync(hostPrompt)) {
   const { Context } = await import(pathToFileURL(hostCordis).href)
-  const { SystemPrompt } = await import(pathToFileURL(hostPrompt).href)
   const rendered = async (context) => {
     const assembly = await context.systemPrompt.assemble({})
     return assembly.sections.map((section) => section.text).join('\n\n')
   }
   const liveCtx = new Context()
-  // Construct the registry directly: newer hosts inject admission services when
-  // mounted as a plugin. These checks use no session and need only the registry.
-  new SystemPrompt(liveCtx, { includeHarnessIdentity: false, includeRuntimeContext: false })
+  const services = await mountHostHarness(liveCtx, createRequire(hostEntry))
 
   await report.check('the real host registry renders core on the first assembly', async () => {
     gate.installPersona(liveCtx)
@@ -138,6 +137,7 @@ if (hostCordis !== null && hostPrompt !== null && existsSync(hostCordis) && exis
     assert.ok(text.includes('MODE OVERLAY — REDTEAM MAX'))
     assert.ok(!text.includes('MODE OVERLAY — STEALTH'), 'the previous overlay must be gone')
   })
+  await services.dispose()
 } else {
   console.log('  SKIP real-host assembly (no observable global dsh install)')
 }

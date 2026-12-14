@@ -26,6 +26,7 @@ import { checkForUpdate } from './update-check.js'
 import { listCasesOnDisk, loadHypotheses, countEvidence, loadFindings, assessFindings, listEvidence, getCase, updateFinding, renderSarif, findingTrend, renderCaseReport } from './case.js'
 import { loadSettings, saveSettings } from './settings.js'
 import { TOOL_CATALOG, catalogEntry } from './toolbox/catalog.js'
+import { toolNames } from './tool-list.js'
 import { installCatalogTool, installCatalogMirror, latestRelease, toolHealth, uninstallCatalogTool, updateCatalogTool } from './toolbox/installer.js'
 
 const ROUTE_BASE = '/api/helmd'
@@ -166,13 +167,9 @@ export function registerHelmdApi(ctx: Context, getHealth?: () => unknown): void 
   // so the About tab can render the reason and the Releases link.
   get(`${ROUTE_BASE}/update`, () => checkForUpdate())
 
-  // Dynamic tool list from the live ctx.tools registry.
-  // schemas() is ToolRuntime's public enumeration of the global view; the
-  // layer fields behind it are private and hold the host's shadowing rules.
-  get(`${ROUTE_BASE}/tools`, () => {
-    const tools = (ctx as any).tools as { schemas(): Array<{ name: string }> }
-    return tools.schemas().map((schema) => schema.name).sort()
-  })
+  // Public unscoped root entries; do not read private layer state or hide a
+  // missing root behind an empty successful response.
+  get(`${ROUTE_BASE}/tools`, () => toolNames(ctx.tools).sort())
 
   // External-tool catalog: bundled entries only (GitHub-verified), plus the
   // local install/health projection. No arbitrary URLs.

@@ -33,6 +33,15 @@ pnpm test:checks
 - 根安装包运行 `pnpm run pack:root <output-directory>` 生成：只复制已封印文件，分发 manifest 移除 scripts / devDependencies / packageManager，无需批准构建脚本。生成后执行 `node scripts/verify-pack.mjs --require-sealed --tarball <file>`；输出目录中同名包已存在时拒绝覆盖。
 - 修复包独立冷加载：`ELECTRON_RUN_AS_NODE=1 "$DSH_NODE_EXECUTABLE" scripts/check-fixed-install.mjs <sealed-package-directory>`，验证健康、兼容性、核心工具和首轮目录。脚本使用实际宿主依赖解析 fallback 与纯内存 Session；不创建 live GUI，不替代用户 profile 重启验证。
 
+### DSH 0.3.0-rc.1 兼容修复
+
+- `0.7.1-fork.3` 的根入口和主包在原范围后精确加入 `|| 0.3.0-rc.1`，并准入实际安装的 Cordis `4.2.0` / Schemastery `3.20.0`。不准入其他未经验证的 alpha/rc/stable；不要用版本豁免代替修复。
+- 工具枚举优先 `getAll(scope)`，旧 `schemas()` 仅作兼容分支。工作台 `/tools` 是部署级 unscoped root；`toolbox(action=mcp)` 使用执行 Agent 的 scope，枚举错误明确报告，不假装无 MCP。
+- 新宿主测试通过真正的 `ctx.plugin` 挂载内存 SessionDataService、SessionStore、SessionProjectionRegistry 与 SystemPrompt；ArraySessionData 绑定创建服务，提示词 Config 由宿主解析，不再用不完整的直接构造替代真实依赖。生产插件没有直接构造 SessionData 或使用被移除的投影状态接口。
+- 迁移依据：运行安装的 v0.2.3-alpha.4 `session-data-service-binding`、`session-state-map`、`agent-creation-registry`、`working-directory-context-plugin`。预设从当前 standard 重新生成并继承宿主行；未使用的 Forge、SSH、Computer Use、subagent provider、session panel activities 和 rewind 条目不改。
+- 使用 Node 24.22.3 / pnpm 11.7.0 完成 `pnpm build` → `pnpm typecheck` → `pnpm test:checks`，随后以实际 Electron RunAsNode 执行检查。47 份检查文件不变，旧接口的 SKIP 单独报告。开发 cohort 保持原钉版，运行时证明使用 DSH 0.3.0-rc.1 实际包。
+- Release 使用 `v0.7.1-fork.3`，三个 tgz 均为同一免构建根包，不覆盖旧资产。根封包脚本同时支持 `npm_execpath` 指向 pnpm.cjs 与独立 @pnpm/exe；本机使用原有 Node 生成器完成 repack.ps1 的生成/封印步骤，未运行 Windows 专用脚本。
+
 ## 单一事实源
 
 | 数据 | 唯一编辑点 | 派生 |

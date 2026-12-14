@@ -144,6 +144,25 @@ await report.check('GET /tools reports the live registry through the public enum
   assert.deepEqual(payload.data, [...registered].sort())
 })
 
+await report.check('GET /tools uses getAll on root-registry hosts and preserves registry errors', async () => {
+  const legacy = services.tools.schemas
+  const failure = new Error('root registry failed')
+  delete services.tools.schemas
+  services.tools.getAll = () => registered.map(name => ({ name }))
+  try {
+    const { status, payload } = await call(`${ROUTE_BASE}/tools`)
+    assert.equal(status, 200, payload.error)
+    assert.deepEqual(payload.data, [...registered].sort())
+    services.tools.getAll = () => { throw failure }
+    const failed = await call(`${ROUTE_BASE}/tools`)
+    assert.equal(failed.status, 500)
+    assert.equal(failed.payload.error, failure.message)
+  } finally {
+    services.tools.schemas = legacy
+    delete services.tools.getAll
+  }
+})
+
 for (const name of ['intercept']) {
   await report.check(`GET /${name} answers 200`, async () => {
     const { status, payload } = await call(`${ROUTE_BASE}/${name}`)

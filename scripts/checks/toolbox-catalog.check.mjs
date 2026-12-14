@@ -97,6 +97,34 @@ await report.check('tool_recommend scores catalog matches instead of substring-o
   assert.match(out, /trust=verified/)
 })
 
+await report.check('MCP discovery uses the calling Agent root and reports enumeration failures', async () => {
+  const agent = { id: 'toolbox-mcp-owner' }
+  let discover
+  const tools = {
+    register(def) { if (def.name === 'toolbox') discover = def },
+    getAll(scope) {
+      assert.equal(scope, agent)
+      return [{ name: 'read' }, { name: 'mcp__server__inspect' }]
+    },
+  }
+  toolbox.registerToolboxTools({ tools })
+  const out = await discover.execute({ action: 'mcp' }, { agent })
+  assert.match(out, /mcp__server__inspect/)
+  assert.doesNotMatch(out, /- read/)
+  tools.getAll = () => { throw new Error('selected root unavailable') }
+  assert.match(await discover.execute({ action: 'mcp' }, { agent }), /discovery unavailable.*selected root unavailable/)
+})
+
+await report.check('MCP discovery retains the legacy schemas API', async () => {
+  let discover
+  const tools = {
+    register(def) { if (def.name === 'toolbox') discover = def },
+    schemas() { return [{ name: 'mcp__legacy__inspect' }] },
+  }
+  toolbox.registerToolboxTools({ tools })
+  assert.match(await discover.execute({ action: 'mcp' }), /mcp__legacy__inspect/)
+})
+
 await report.check('offline mirror installs a catalog id only with a matching sha256', async () => {
   const archive = join(home, 'ffuf-mirror.exe')
   writeFileSync(archive, 'mirror-binary')

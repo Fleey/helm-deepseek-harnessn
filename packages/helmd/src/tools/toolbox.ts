@@ -7,6 +7,7 @@ import { TOOL_CATALOG, catalogEntry } from '../toolbox/catalog.js'
 import { installCatalogTool, installCatalogMirror, toolHealth, updateCatalogTool } from '../toolbox/installer.js'
 import { probeCommand } from '../toolbox/health.js'
 import { loadSettings } from '../settings.js'
+import { toolNames } from '../tool-list.js'
 
 const refRoot = join(packageRoot(), 'references', 'toolbox')
 
@@ -183,7 +184,7 @@ export function registerToolboxTools(ctx: Context): void {
       query: { type: 'string', description: 'catalog: filter by id/name/category/purpose.' },
     },
     output: { schema: { type: 'string' }, render: (_a: unknown, v: string) => [{ type: 'text', text: v }] },
-    async execute(args: { action: string; id?: string; asset_name?: string; path?: string; sha256?: string; query?: string }) {
+    async execute(args: { action: string; id?: string; asset_name?: string; path?: string; sha256?: string; query?: string }, exec?: { agent?: unknown }) {
       if (args.action === 'probe') {
         const command = (args.query ?? args.id ?? '').trim()
         if (command === '') return 'REJECTED — probe needs query (a command name)'
@@ -196,9 +197,10 @@ export function registerToolboxTools(ctx: Context): void {
       if (args.action === 'mcp') {
         let names: string[] = []
         try {
-          const schemas = (ctx.tools as unknown as { schemas?: () => Array<{ name?: unknown }> }).schemas
-          names = typeof schemas === 'function' ? schemas().map((schema) => String(schema.name ?? '')).filter((name) => name.startsWith('mcp__')) : []
-        } catch { /* host without public schema enumeration */ }
+          names = toolNames(ctx.tools, exec?.agent).filter(name => name.startsWith('mcp__'))
+        } catch (error) {
+          return 'MCP discovery unavailable — ' + (error instanceof Error ? error.message : String(error))
+        }
         return names.length > 0
           ? ['MCP tools (read-only discovery; no external server is started):', ...names.sort().map((name) => '- ' + name)].join('\n')
           : 'no MCP tools are registered in this host'
