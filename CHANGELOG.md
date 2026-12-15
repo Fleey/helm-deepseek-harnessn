@@ -4,6 +4,28 @@
 完整发布注记与资产见 [GitHub Releases](https://github.com/ADWMC/helm-d/releases)。
 官方QQ群：**213266664**
 
+## [0.7.1-fork.4] — 2026-12-14（DSH 0.3.0-rc.2 兼容修复）
+
+### 修复
+
+- 根 Git 入口与主包同步为 `0.7.1-fork.4`，在历史范围后精确加入 `|| 0.3.0-rc.2`，保留 `0.3.0-rc.1` 与原有范围；不放开其他未经验证的预发布/stable 版本，无版本豁免。
+- 核对 DSH `0.3.0-rc.1 → rc.2` 升级条目：仅涉及 Computer Use 构建清理与内置插件配置，helmd 未使用相关旧配置；实际 `tools` 服务仍提供 `getAll(scope)` 等已适配接口，无需新增运行时迁移。
+- 兼容性回归覆盖 `0.3.0-rc.1` 与 `0.3.0-rc.2` 双版本准入，并在实际宿主 evaluator 中继续拒绝旧 `fork.3` 范围。
+
+### 验证
+
+- Node 24.22.3 / pnpm 11.7.0：`pnpm build`（11 个 workspace 子包）与 `pnpm typecheck` 退出码 0。
+- 实际 Electron 44.11.5 / DSH 0.3.0-rc.2：基线仅兼容性检查失败（46 项其他宿主检查通过）；更新范围后实际宿主检查 46 PASS + 1 旧工具接口 SKIP，退出码 0。
+- 重新生成当前宿主 standard preset（字节不变）、封印 payload/profiles/references，生成 `0.7.1-fork.4` 免构建根包并通过 `verify-pack --require-sealed`、独立冷加载与本机安装验证。
+- 未验证：实时 GUI/真实模型端到端任务、完整用户 profile 冷启动、Windows 实机。
+
+### 发布与升级
+
+- 独立标签 `v0.7.1-fork.4`；三个 tgz 是相同的免构建根安装包，内部包名为 `helmd`：`adwmc-helm-d-0.7.1-fork.4.tgz`、`helm-d.tgz`、`helmd.tgz`。不替换 `v0.7.1-fork.3` 历史资产，不上传 installer。
+- 三个 tgz 的 SHA-256 均为 `28810a92e97eb9132597d816b262a56a8f8defa13a239c352e258bfe002667b2`；逐文件核对运行时内容与根源码生成物一致，分发 manifest 的包名为 `helmd`、版本 `0.7.1-fork.4`，无开发脚本。
+- 安装或升级使用 `https://github.com/Fleey/helm-deepseek-harnessn/releases/download/v0.7.1-fork.4/helmd.tgz`；旧包名为 `@adwmc/helm-d` 时先移除旧包。若管理器要求 restart-required，完全退出并重开 DSH，而非只刷新网页。
+- 推荐 Release tgz；直接 github 安装仍读取开发 manifest，可能触发 pnpm 构建许可门禁。精确准入当前已验证宿主，不用版本豁免替代后续版本适配。
+
 ## [0.7.1-fork.3] — 2026-12-13（DSH 0.3.0-rc.1 兼容修复）
 
 ### 修复

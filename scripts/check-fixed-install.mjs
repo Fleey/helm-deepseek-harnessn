@@ -14,7 +14,7 @@ assert.ok(process.versions.electron && install, 'use the installed desktop with 
 const hostRequire = createRequire(join(install, 'package.json'))
 const pkg = JSON.parse(readFileSync(join(pkgDir, 'package.json'), 'utf8'))
 assert.equal(pkg.name, 'helmd')
-assert.equal(pkg.version, process.argv[3] ?? '0.7.1-fork.3')
+assert.equal(pkg.version, process.argv[3] ?? '0.7.1-fork.4')
 assert.equal(pkg.scripts, undefined, 'runtime package needs no build permission')
 // DSH supplies linked profile packages with installation dependency fallback.
 // This isolated process declares the same boundary without changing the profile.

@@ -42,6 +42,13 @@ pnpm test:checks
 - 使用 Node 24.22.3 / pnpm 11.7.0 完成 `pnpm build` → `pnpm typecheck` → `pnpm test:checks`，随后以实际 Electron RunAsNode 执行检查。47 份检查文件不变，旧接口的 SKIP 单独报告。开发 cohort 保持原钉版，运行时证明使用 DSH 0.3.0-rc.1 实际包。
 - Release 使用 `v0.7.1-fork.3`，三个 tgz 均为同一免构建根包，不覆盖旧资产。根封包脚本同时支持 `npm_execpath` 指向 pnpm.cjs 与独立 @pnpm/exe；本机使用原有 Node 生成器完成 repack.ps1 的生成/封印步骤，未运行 Windows 专用脚本。
 
+### DSH 0.3.0-rc.2 兼容修复
+
+- `0.7.1-fork.4` 在范围后精确加入 `|| 0.3.0-rc.2`，保留 `0.3.0-rc.1` 与历史范围；不放开其他未验证的预发布/stable 版本。
+- `0.3.0-rc.1 → rc.2` 升级索引仅列出 Computer Use 构建清理/内置插件配置；helmd 未引用旧 CUA 包、配置或构建产物。当前实际 `tools` 服务仍提供 `getAll(scope)` 等已适配接口，无新增生产 API 迁移。
+- 实际 Electron 44.11.5 / DSH 0.3.0-rc.2 基线仅 `peer-range` 的宿主版本断言失败，其余 46 项宿主检查通过；更新范围与 verified host 后全量检查为 46 PASS + 1 旧工具接口 SKIP。需重新生成当前 standard preset、封印并验包后由插件管理器安装。
+- Release 使用 `v0.7.1-fork.4`，三个 tgz 均为同一免构建根包，不覆盖 `v0.7.1-fork.3` 历史资产。
+
 ## 单一事实源
 
 | 数据 | 唯一编辑点 | 派生 |

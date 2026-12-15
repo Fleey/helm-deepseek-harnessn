@@ -67,21 +67,21 @@ It is **not** an engine patch: no on-disk changes to approvals or the sandbox, a
 
 **Requirements**: Node >= 22.19 and the [`dsh`](https://github.com/deepseek-ai/deepseek-harness) CLI.
 
-> **DSH 0.3.0-rc.1 compatibility fix: `0.7.1-fork.3`**. `fork.2` is incompatible with this host; do not grant an exemption. The new version admits exactly `0.3.0-rc.1`, replaces removed `tools.schemas()` calls in workbench/MCP discovery, and updates real-host SessionData/prompt test dependencies. Desktop users can paste the versioned tgz URL below into Plugins → Add plugin. Fully quit and reopen DSH if Plugin Manager requires a restart.
+> **DSH 0.3.0-rc.2 compatibility fix: `0.7.1-fork.4`**. `fork.3` is incompatible with this host; do not grant an exemption. The new version admits exactly `0.3.0-rc.2` while retaining `0.3.0-rc.1` and historical ranges. Desktop users can paste the versioned tgz URL below into Plugins → Add plugin. Fully quit and reopen DSH if Plugin Manager requires a restart.
 
 ```bash
-dsh plugin --profile web add https://github.com/Fleey/helm-deepseek-harnessn/releases/download/v0.7.1-fork.3/helmd.tgz
+dsh plugin --profile web add https://github.com/Fleey/helm-deepseek-harnessn/releases/download/v0.7.1-fork.4/helmd.tgz
 dsh web
 ```
 
-> **Current fork: `0.7.1-fork.3`**, based on upstream `v0.7.1` (`0c30e17`). Adds DSH `0.3.0-rc.1` compatibility and tool enumeration support. Git-install and workspace entry packages share the same compatibility requirements; historical host ranges, both desktop layouts and all five profiles are retained. All three tgz assets in the [new Release](https://github.com/Fleey/helm-deepseek-harnessn/releases/tag/v0.7.1-fork.3) are the same prebuilt root package (`helmd`), requiring no install-script approval.
+> **Current fork: `0.7.1-fork.4`**, based on upstream `v0.7.1` (`0c30e17`). Builds on `fork.3`'s DSH `0.3.0-rc.1` compatibility and tool enumeration support by admitting exactly `0.3.0-rc.2`; Git-install and workspace entry packages share the same compatibility requirements, retaining historical host ranges, both desktop layouts and all five profiles. All three tgz assets in the [new Release](https://github.com/Fleey/helm-deepseek-harnessn/releases/tag/v0.7.1-fork.4) are the same prebuilt root package (`helmd`), requiring no install-script approval.
 > Prefer the Release tgz: a direct `github:` install reads the development manifest and may still hit pnpm's build-permission gate.
 >
-> **Migration**: `0.7.1-fork.2` does not support DSH `0.3.0-rc.1`; do not grant a version exemption. If Plugin Manager requests a restart, fully quit and reopen DSH NEXT, rather than only refreshing the page. DSH `0.3.0-rc.1` checks: 46 PASS + 1 legacy-API SKIP; isolated package cold load: health OK / 14 tools. Full-profile cold starts, live UI interaction and real-model tasks remain unverified.
+> **Migration**: `0.7.1-fork.3` does not support DSH `0.3.0-rc.2`; do not grant a version exemption. If Plugin Manager requests a restart, fully quit and reopen DSH NEXT, rather than only refreshing the page. DSH `0.3.0-rc.2` checks: 46 PASS + 1 legacy-API SKIP; isolated package cold load: health OK / 14 tools. Full-profile cold starts, live UI interaction and real-model tasks remain unverified.
 >
 > ```bash
 > dsh plugin --profile web remove helmd
-> dsh plugin --profile web add https://github.com/Fleey/helm-deepseek-harnessn/releases/download/v0.7.1-fork.3/helmd.tgz
+> dsh plugin --profile web add https://github.com/Fleey/helm-deepseek-harnessn/releases/download/v0.7.1-fork.4/helmd.tgz
 > ```
 
 > Use a versioned URL (`vX.Y.Z`). `releases/latest/download/*` is a rolling address; as a profile dependency it makes pnpm's lockfile sha512 fail after the next release (`ERR_PNPM_TARBALL_INTEGRITY`). See [install troubleshooting](docs/install-troubleshooting.md).
@@ -217,20 +217,20 @@ See [architecture](docs/architecture.md) and [design principles](docs/principles
 
 | Item | Requirement |
 |---|---|
-| DSH | Historical fixtures cover `0.2.0-rc.1` – `0.2.2-rc.5` and `0.2.3-alpha.1` / `.2`, retaining `0.2.3-alpha.4`; adds actual tool-registry and isolated cold-load checks on `0.3.0-rc.1`. Other unverified prerelease/stable hosts are not admitted. Full-profile cold starts and real-model tasks remain unverified |
+| DSH | Historical fixtures cover `0.2.0-rc.1` – `0.2.2-rc.5` and `0.2.3-alpha.1` / `.2`, retaining `0.2.3-alpha.4`; retains `0.3.0-rc.1` and adds actual tool-registry and isolated cold-load checks on `0.3.0-rc.2`. Other unverified prerelease/stable hosts are not admitted. Full-profile cold starts and real-model tasks remain unverified |
 | Node | plugin `>= 22.19.0`; DSH `0.2.3-alpha.1` needs `>= 24.9.0`, `.2` needs `^24.22.3 || >= 26.13.1` |
 | Platform | Windows uses `pwsh`; Linux / macOS use `bash`; WSL via `wsl.exe` |
 
 ```bash
 # Update: remove first, then install the target version (never latest/download)
 dsh plugin --profile web remove helmd
-dsh plugin --profile web add https://github.com/Fleey/helm-deepseek-harnessn/releases/download/v0.7.1-fork.3/helmd.tgz
+dsh plugin --profile web add https://github.com/Fleey/helm-deepseek-harnessn/releases/download/v0.7.1-fork.4/helmd.tgz
 
 # Uninstall
 dsh plugin --profile web remove helmd
 ```
 
-If the old installation is named `@adwmc/helm-d`, remove that old package first; new fork assets are named `helmd` internally. Replace `v0.7.1-fork.3` with the target Release tag; do not use `releases/latest/download/*` as a profile dependency.
+If the old installation is named `@adwmc/helm-d`, remove that old package first; new fork assets are named `helmd` internally. Replace `v0.7.1-fork.4` with the target Release tag; do not use `releases/latest/download/*` as a profile dependency.
 
 ## Docs
 

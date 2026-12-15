@@ -43,6 +43,7 @@
 - **根安装包白名单**：根 `package.json.files` 与主包相同；pnpm pack 可额外自动附带 LICENSE / README.md / README.en.md，验包器明确允许这些展示文档，仍拒绝明文 src/references/presets/profiles/scripts 与 `.real/`。
 - **免构建分发**：`pnpm run pack:root <output-directory>` 从已封印根入口打包；分发 manifest 不含开发 scripts、devDependencies 或 packageManager，安装无需批准构建。仓库开发 manifest 保留这些字段。
 - **DSH 0.3 兼容修复（fork.3）**：根入口和主包精确加入 `0.3.0-rc.1`，实际依赖 Cordis 4.2.0 / Schemastery 3.20.0 也准入；不放开其他未经验证的 rc/stable。工具枚举走 `getAll(scope)`，工作台保留部署级 root、MCP 发现读取执行 Agent root；真实宿主测试通过 Service 生命周期挂载 SessionData/Projection/Prompt，不依赖旧直接构造。当前宿主 46 PASS + 1 旧接口 SKIP，免构建根包 15 文件 / 112 封印 payload 文件。发布前重新生成当前 standard preset、封包、验包并冷加载，不覆盖 fork.2 历史资产。
+- **DSH 0.3.0-rc.2 兼容修复（fork.4）**：根入口和主包精确加入 `0.3.0-rc.2`，保留 `0.3.0-rc.1` 与历史范围，不放开其他未验证版本。rc.2 升级条目仅涉及 CUA 构建清理/内置配置，无 helmd API 迁移；实际宿主 46 PASS + 1 旧接口 SKIP。免构建根包 15 文件 / 112 封印 payload 文件，不覆盖 fork.3 历史资产。
 
 ## 2. 发布流程（checklist 式）
 

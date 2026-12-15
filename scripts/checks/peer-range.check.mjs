@@ -1,5 +1,5 @@
 // Subject: the plugin's peer ranges must admit every published dsh host in the
-// historical hosts and the verified desktop 0.3.0-rc.1 — under BOTH semver semantics.
+// historical hosts and the verified desktop 0.3.0-rc.1/.2 — under BOTH semver semantics.
 // The actual desktop evaluator is also exercised when available. node-semver's default
 // refuses a prerelease unless a comparator shares its [major,minor,patch]
 // tuple, so a range that merely looks broad can still reject 0.2.1-* or
@@ -47,11 +47,13 @@ await report.check('current desktop DSH alpha.4 and its prerelease dependencies 
   }
 })
 
-await report.check('DSH 0.3.0-rc.1 and its stable Cordis/Schemastery dependencies are admitted', () => {
+await report.check('DSH 0.3.0-rc.1/.2 and their stable Cordis/Schemastery dependencies are admitted', () => {
   for (const plugin of [rootPkg, pkg]) {
     for (const [label, includePrerelease] of SEMANTICS) {
       for (const range of [plugin.engines.dsh, plugin.peerDependencies['@deepseek-ai/dsh-settings'], plugin.peerDependencies['@deepseek-ai/dsh-tools']]) {
-        assert.ok(semver.satisfies('0.3.0-rc.1', range, { includePrerelease }), label + ': ' + range)
+        for (const version of ['0.3.0-rc.1', '0.3.0-rc.2']) {
+          assert.ok(semver.satisfies(version, range, { includePrerelease }), `${version} ${label}: ${range}`)
+        }
       }
       assert.ok(semver.satisfies('4.2.0', plugin.peerDependencies['@deepseek-ai/cordis'], { includePrerelease }))
       assert.ok(semver.satisfies('3.20.0', plugin.peerDependencies['@deepseek-ai/schemastery'], { includePrerelease }))
@@ -63,13 +65,13 @@ if (process.versions.electron && process.env.DSH_INSTALL_DIR) {
   await report.check('running DSH compatibility evaluator accepts both entry packages without exemptions', async () => {
     const requireHost = createRequire(join(process.env.DSH_INSTALL_DIR, 'package.json'))
     const { evaluatePluginCompatibility, getDshRuntimeVersion } = await import(pathToFileURL(requireHost.resolve('@deepseek-ai/dsh-app-boot')).href)
-    assert.ok(['0.2.3-alpha.4', '0.3.0-rc.1'].includes(getDshRuntimeVersion()), 'run this check with a verified desktop runtime')
+    assert.ok(['0.2.3-alpha.4', '0.3.0-rc.1', '0.3.0-rc.2'].includes(getDshRuntimeVersion()), 'run this check with a verified desktop runtime')
     for (const plugin of [rootPkg, pkg]) assert.equal(evaluatePluginCompatibility(plugin), undefined)
     const stale = { ...rootPkg, engines: { node: rootPkg.engines.node }, peerDependencies: { '@deepseek-ai/dsh-tools': '>=0.2.0-rc.1 <0.2.3-0' } }
     assert.equal(evaluatePluginCompatibility(stale).exempted, false, 'original refusal must still reproduce')
-    if (getDshRuntimeVersion() === '0.3.0-rc.1') {
-      const fork2 = { ...rootPkg, engines: { ...rootPkg.engines, dsh: '>=0.2.3-alpha.4 <0.2.3-alpha.5' } }
-      assert.equal(evaluatePluginCompatibility(fork2).exempted, false, 'the previous fork must remain incompatible')
+    if (getDshRuntimeVersion().startsWith('0.3.0-')) {
+      const fork3 = { ...rootPkg, engines: { ...rootPkg.engines, dsh: '>=0.2.3-alpha.4 <0.2.3-alpha.5 || 0.3.0-rc.1' } }
+      assert.equal(evaluatePluginCompatibility(fork3).exempted, false, 'the previous fork must remain incompatible')
     }
   })
 } else {
@@ -111,7 +113,7 @@ await report.check('cordis / schemastery peers admit every version a host tree c
 
 await report.check('versions beyond the interval stay excluded under both semantics', () => {
   const range = pkg.peerDependencies['@deepseek-ai/dsh-settings']
-  for (const version of ['0.2.3-alpha.3', '0.2.3-alpha.5', '0.2.3-rc.1', '0.2.3-0', '0.2.3', '0.3.0-alpha.1', '0.3.0-rc.0', '0.3.0-rc.2', '0.3.0', '0.3.1', '0.4.0']) {
+  for (const version of ['0.2.3-alpha.3', '0.2.3-alpha.5', '0.2.3-rc.1', '0.2.3-0', '0.2.3', '0.3.0-alpha.1', '0.3.0-rc.0', '0.3.0-rc.3', '0.3.0', '0.3.1', '0.4.0']) {
     for (const [label, loose] of SEMANTICS) {
       assert.equal(semver.satisfies(version, range, { includePrerelease: loose }), false,
         `${version} must not be admitted under ${label}: ${range}`)

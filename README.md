@@ -67,21 +67,21 @@ helm-d 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) �
 
 **前提**：Node >= 22.19，已安装 [`dsh`](https://github.com/deepseek-ai/deepseek-harness) CLI。
 
-> **DSH 0.3.0-rc.1 兼容修复：`0.7.1-fork.3`**。旧 `fork.2` 不兼容该宿主，不要授予版本豁免。新版本精确准入 `0.3.0-rc.1`，修复工作台与 MCP 发现对已删除 `tools.schemas()` 的调用，并更新真实宿主测试的 SessionData/提示词依赖。桌面用户可在 Plugins → Add plugin 粘贴下方版本化 tgz URL；若管理器要求重启，应完全退出并重新打开 DSH。
+> **DSH 0.3.0-rc.2 兼容修复：`0.7.1-fork.4`**。旧 `fork.3` 不兼容该宿主，不要授予版本豁免。新版本精确准入 `0.3.0-rc.2`，并保留 `0.3.0-rc.1` 与历史范围。桌面用户可在 Plugins → Add plugin 粘贴下方版本化 tgz URL；若管理器要求重启，应完全退出并重新打开 DSH。
 
 ```bash
-dsh plugin --profile web add https://github.com/Fleey/helm-deepseek-harnessn/releases/download/v0.7.1-fork.3/helmd.tgz
+dsh plugin --profile web add https://github.com/Fleey/helm-deepseek-harnessn/releases/download/v0.7.1-fork.4/helmd.tgz
 dsh web
 ```
 
-> **fork 当前版本：`0.7.1-fork.3`**，基于上游 `v0.7.1`（`0c30e17`）。新增 DSH `0.3.0-rc.1` 兼容与工具枚举适配，Git 安装入口和主包共享同一兼容范围；保留历史宿主范围、双布局与五档 profile。[新版 Release](https://github.com/Fleey/helm-deepseek-harnessn/releases/tag/v0.7.1-fork.3) 的三个 tgz 均为免构建根安装包（包名 `helmd`），不需要批准安装脚本。
+> **fork 当前版本：`0.7.1-fork.4`**，基于上游 `v0.7.1`（`0c30e17`）。在 `fork.3` 的 DSH `0.3.0-rc.1` 兼容与工具枚举适配基础上，精确加入 `0.3.0-rc.2`；Git 安装入口和主包共享同一兼容范围，保留历史宿主范围、双布局与五档 profile。[新版 Release](https://github.com/Fleey/helm-deepseek-harnessn/releases/tag/v0.7.1-fork.4) 的三个 tgz 均为免构建根安装包（包名 `helmd`），不需要批准安装脚本。
 > 推荐用 Release tgz 安装；直接 `github:` 安装读取仓库开发 manifest，仍可能触发 pnpm 构建许可门禁。
 >
-> **旧版迁移**：`0.7.1-fork.2` 不支持 DSH `0.3.0-rc.1`，不要授予版本豁免。若插件管理器要求重启，请完全退出并重新打开 DSH NEXT，而不是只刷新网页。DSH `0.3.0-rc.1` 宿主检查为 46 PASS + 1 旧接口 SKIP，修复包独立冷加载为 health OK / 14 工具；完整 profile 冷启动、页面交互与真实模型任务未验证。
+> **旧版迁移**：`0.7.1-fork.3` 不支持 DSH `0.3.0-rc.2`，不要授予版本豁免。若插件管理器要求重启，请完全退出并重新打开 DSH NEXT，而不是只刷新网页。DSH `0.3.0-rc.2` 宿主检查为 46 PASS + 1 旧接口 SKIP，修复包独立冷加载为 health OK / 14 工具；完整 profile 冷启动、页面交互与真实模型任务未验证。
 >
 > ```bash
 > dsh plugin --profile web remove helmd
-> dsh plugin --profile web add https://github.com/Fleey/helm-deepseek-harnessn/releases/download/v0.7.1-fork.3/helmd.tgz
+> dsh plugin --profile web add https://github.com/Fleey/helm-deepseek-harnessn/releases/download/v0.7.1-fork.4/helmd.tgz
 > ```
 
 > 安装/更新请使用带 `vX.Y.Z` 的版本化 URL。`releases/latest/download/*` 是滚动地址，写进 profile 依赖后，下次发版会让 pnpm lockfile 的 sha512 失配（`ERR_PNPM_TARBALL_INTEGRITY`）。遇到见 [安装故障排查](docs/install-troubleshooting.md)。
@@ -217,20 +217,20 @@ DSH 会话头部点 `helmd 工作台`，优先打开右侧栏（sidebar 不可�
 
 | 项 | 要求 |
 |---|---|
-| DSH | 历史样本覆盖 `0.2.0-rc.1` – `0.2.2-rc.5` 与 `0.2.3-alpha.1` / `.2`，保留 `0.2.3-alpha.4`；新增 `0.3.0-rc.1` 的实际工具注册表与冷加载验证。其他未经验证的预发布/stable 版本未准入；完整 profile 冷启动与真实模型任务未验证 |
+| DSH | 历史样本覆盖 `0.2.0-rc.1` – `0.2.2-rc.5` 与 `0.2.3-alpha.1` / `.2`，保留 `0.2.3-alpha.4`；保留 `0.3.0-rc.1` 并新增 `0.3.0-rc.2` 的实际工具注册表与冷加载验证。其他未经验证的预发布/stable 版本未准入；完整 profile 冷启动与真实模型任务未验证 |
 | Node | 插件 `>= 22.19.0`；DSH `0.2.3-alpha.1` 要求 `>= 24.9.0`，`.2` 要求 `^24.22.3 || >= 26.13.1` |
 | 平台 | Windows 用 `pwsh`；Linux / macOS 用 `bash`；WSL 通过 `wsl.exe` |
 
 ```bash
 # 更新：先卸载，再装目标版本（不要用 latest/download）
 dsh plugin --profile web remove helmd
-dsh plugin --profile web add https://github.com/Fleey/helm-deepseek-harnessn/releases/download/v0.7.1-fork.3/helmd.tgz
+dsh plugin --profile web add https://github.com/Fleey/helm-deepseek-harnessn/releases/download/v0.7.1-fork.4/helmd.tgz
 
 # 卸载
 dsh plugin --profile web remove helmd
 ```
 
-如旧安装包名是 `@adwmc/helm-d`，先移除该旧包；本 fork 新资产的包名为 `helmd`。把 `v0.7.1-fork.3` 换成目标 Release 的 tag；不要用 `releases/latest/download/*` 作为 profile 依赖。
+如旧安装包名是 `@adwmc/helm-d`，先移除该旧包；本 fork 新资产的包名为 `helmd`。把 `v0.7.1-fork.4` 换成目标 Release 的 tag；不要用 `releases/latest/download/*` 作为 profile 依赖。
 
 ## 文档
 

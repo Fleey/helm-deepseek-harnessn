@@ -18,7 +18,7 @@ if (!entry || !distReady()) skip(subject, 'need built plugin and an installed cu
 const hostRequire = createRequire(entry)
 let hostVersion
 try { hostVersion = JSON.parse(readFileSync(hostRequire.resolve('@deepseek-ai/dsh/package.json'), 'utf8')).version } catch {}
-const verifiedHost = ['0.2.3-alpha.4', '0.3.0-rc.1'].includes(hostVersion)
+const verifiedHost = ['0.2.3-alpha.4', '0.3.0-rc.1', '0.3.0-rc.2'].includes(hostVersion)
 const loadHost = name => import(pathToFileURL(hostRequire.resolve(name)).href)
 let Context, ToolsService, NativeToolRegistry, ToolStep, Session, createScope, scopeTarget
 try {
