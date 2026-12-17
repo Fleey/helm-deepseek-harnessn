@@ -31,44 +31,11 @@ interface Resolver {
 type SelectionFilter = (context: { agent: AgentLike }, selection: ToolSelection) => ToolSelection
 const resolvers = new WeakMap<Resolver, { original: Resolver['resolve']; wrapped: Resolver['resolve']; filters: Set<SelectionFilter> }>()
 
-interface RootEntries {
-  getAll(scope?: unknown): readonly { name?: string }[]
-}
-type EntryFilter = (scope: unknown, entries: ReturnType<RootEntries['getAll']>) => ReturnType<RootEntries['getAll']>
-const registries = new WeakMap<RootEntries, { original: RootEntries['getAll']; wrapped: RootEntries['getAll']; filters: Set<EntryFilter> }>()
-
-/** Current hosts capture declarations from getAll before prompt assembly. Keep
- * each caller's receiver so Cordis still supplies its registration context. */
-function filterRootEntries(target: RootEntries, filter: EntryFilter): () => void {
-  target = (target as RootEntries & { [key: symbol]: RootEntries })[Symbol.for('cordis.original')] ?? target
-  let entry = registries.get(target)
-  if (!entry) {
-    const original = target.getAll
-    const filters = new Set<EntryFilter>()
-    const wrapped: RootEntries['getAll'] = function (this: RootEntries, scope) {
-      let entries = original.call(this, scope)
-      for (const apply of filters) entries = apply(scope, entries)
-      return entries
-    }
-    entry = { original, wrapped, filters }
-    registries.set(target, entry)
-    target.getAll = wrapped
-  }
-  entry.filters.add(filter)
-  const registration = entry
-  return () => {
-    registration.filters.delete(filter)
-    if (registration.filters.size === 0 && target.getAll === registration.wrapped) {
-      target.getAll = registration.original
-      registries.delete(target)
-    }
-  }
-}
-
 /** One shared wrapper with removable listeners avoids stacking stale wrappers as
  * agent-scoped plugin instances are loaded and disposed in different orders. */
 function filterResolvedTools(target: Resolver, filter: SelectionFilter): () => void {
-  // Use the shared service identity, not a new Cordis facade per access.
+  // Cordis exposes a new traced facade at each use site. Mutating the facade
+  // writes to its shadow, so normalize to the shared service before wrapping.
   target = (target as Resolver & { [key: symbol]: Resolver })[Symbol.for('cordis.original')] ?? target
   let entry = resolvers.get(target)
   if (!entry) {
@@ -174,16 +141,115 @@ export function applyBootstrapFilter(ctx: Context, config: BootstrapConfig = {})
 
   const ownedAgents = new WeakSet<AgentLike>()
   const host = ctx as unknown as {
-    tools?: Partial<Resolver & RootEntries>
-    on(name: string, callback: (payload: { agent?: AgentLike }) => void): void
+    tools?: Resolver
+    // Host events in this seam carry different payload shapes (agent/created is
+    // an object; session/event is (session, event)); the emitter is untyped here.
+    on(name: string, callback: (...args: any[]) => void): void
   }
-  host.on('agent/created', ({ agent }) => { if (agent) ownedAgents.add(agent) })
   const resolver = host.tools
+  const useResolverPath = typeof resolver?.resolve === 'function'
   const retainCleanup = (cleanup: () => void): void => {
     if (typeof ctx.effect === 'function') ctx.effect(() => cleanup)
     else host.on('dispose', cleanup)
   }
-  if (typeof resolver?.resolve === 'function') {
+
+  // Hosts since 0.2.3-alpha.3 no longer expose `tools.resolve`; the per-agent
+  // tool set is read through `tools.getAll(agent)` and narrowed with
+  // `agent.ctx.tools.restrict({ allow })`. Restrictions live in the agent's own
+  // scope (the service refuses a context-global one), so each agent carries its
+  // own first-turn window; the disposer lifts it on promotion.
+  interface RestrictableAgent extends AgentLike {
+    ctx?: {
+      get?: (name: string) => unknown
+      tools?: { restrict?: (filter: { allow?: string[] }) => () => void; getAll?: (scope: unknown) => readonly { name?: unknown }[] }
+    }
+  }
+  const restrictions = new Map<RestrictableAgent, () => void>()
+  const trackedAgents = new Set<RestrictableAgent>()
+  const promoteEventSet = new Set(promoteEvents)
+
+  const liftRestriction = (agent: RestrictableAgent): void => {
+    const dispose = restrictions.get(agent)
+    if (dispose === undefined) return
+    restrictions.delete(agent)
+    try { dispose() } catch { /* the agent scope may already be gone */ }
+  }
+
+  const restrictAgent = (raw: unknown): void => {
+    if (useResolverPath) return
+    const agent = raw as RestrictableAgent | undefined
+    if (agent === undefined || agent === null) return
+    if (restrictions.has(agent) || isPromoted(agent)) return
+    // `agent.ctx` is scoped to that agent; read the service through the safe
+    // accessor so a context without an inject declaration cannot throw here.
+    let tools = agent.ctx?.tools
+    if (agent.ctx !== undefined && typeof agent.ctx.get === 'function') {
+      try {
+        const got = agent.ctx.get('tools') as typeof tools
+        if (got !== undefined && got !== null) tools = got
+      } catch { /* fall back to the property view */ }
+    }
+    if (tools === undefined || typeof tools.restrict !== 'function') return
+    let available: Set<string>
+    try {
+      const visible = typeof tools.getAll === 'function' ? tools.getAll(agent) : []
+      available = new Set(visible.map((tool) => String(tool?.name ?? '')))
+    } catch (error) {
+      warnCatalogGuard(`${name}: could not read the visible tool set — ${error instanceof Error ? error.message : String(error)}; full catalog exposed`)
+      return
+    }
+    const selectedShells = shellTools.filter((toolName) => available.has(toolName))
+    const missingCommon = commonTools.filter((toolName) => !available.has(toolName))
+    if (selectedShells.length !== 1 || missingCommon.length > 0) {
+      warnCatalogGuard(
+        `${name}: expected exactly one bootstrap shell and every common tool; `
+        + `shells=${JSON.stringify(selectedShells)}, missing=${JSON.stringify(missingCommon)} — `
+        + 'bootstrap disabled, full catalog exposed',
+      )
+      return
+    }
+    try {
+      const dispose = tools.restrict({ allow: [...selectedShells, ...commonTools] })
+      if (typeof dispose === 'function') restrictions.set(agent, dispose)
+    } catch (error) {
+      warnCatalogGuard(`${name}: per-agent bootstrap restriction failed — ${error instanceof Error ? error.message : String(error)}; full catalog exposed`)
+    }
+  }
+
+  const rememberAgent = (agent: AgentLike | undefined): void => {
+    if (agent === undefined || agent === null) return
+    ownedAgents.add(agent)
+    const trackable = agent as RestrictableAgent
+    trackedAgents.add(trackable)
+    restrictAgent(trackable)
+  }
+
+  host.on('agent/created', ({ agent }: { agent?: AgentLike }) => { rememberAgent(agent) })
+  host.on('agent/disposed', ({ agent }: { agent?: AgentLike }) => {
+    const trackable = agent as RestrictableAgent | undefined
+    if (trackable === undefined) return
+    trackedAgents.delete(trackable)
+    liftRestriction(trackable)
+  })
+  // Promotion is observed on the session log and on the next wake: a running
+  // flip happens before the loop captures that step's tool set.
+  host.on('agent/status', ({ agent, status }: { agent?: AgentLike; status?: string }) => {
+    const trackable = agent as RestrictableAgent | undefined
+    if (trackable === undefined) return
+    if (isPromoted(trackable)) liftRestriction(trackable)
+    else if (status === 'running') restrictAgent(trackable)
+  })
+  host.on('session/event', (session: { id?: unknown } | undefined, event: { type?: unknown } | undefined) => {
+    if (session === undefined || event === undefined) return
+    if (!promoteEventSet.has(String(event.type ?? ''))) return
+    for (const trackable of trackedAgents) {
+      if (trackable.session === session || (trackable.session?.id !== undefined && trackable.session.id === session.id)) {
+        liftRestriction(trackable)
+      }
+    }
+  })
+
+  if (useResolverPath) {
     const cleanup = filterResolvedTools(resolver as Resolver, ({ agent }, selection) => {
       if (!ownedAgents.has(agent) || isPromoted(agent)) return selection
       const visible = selection.view(agent)
@@ -195,25 +261,20 @@ export function applyBootstrapFilter(ctx: Context, config: BootstrapConfig = {})
       })
     })
     retainCleanup(cleanup)
-  } else if (typeof resolver?.getAll === 'function') {
-    const cleanup = filterRootEntries(resolver as RootEntries, (scope, entries) => {
-      if (scope === null || typeof scope !== 'object' || !ownedAgents.has(scope as AgentLike) || isPromoted(scope as AgentLike)) return entries
-      // PTC roots expose their program entry, not the tools bound inside it.
-      // Do not try to turn those bindings into directly callable declarations.
-      if (entries.some(tool => tool.name === 'run_code')) return entries
-      const selected = applyBootstrap({ tools: [...entries] })
-      return selected.tools ?? entries
-    })
-    retainCleanup(cleanup)
   }
+  retainCleanup(() => {
+    for (const trackable of [...restrictions.keys()]) liftRestriction(trackable)
+    trackedAgents.clear()
+  })
 
   registerAssemblyListener(ctx, {
     before(context) {
-      if (context.agent) ownedAgents.add(context.agent)
+      if (context.agent) rememberAgent(context.agent)
     },
     // Downstream errors propagate untouched; only this filter's own logic is guarded.
     after(assembled, context) {
       try {
+        if (context.agent && isPromoted(context.agent)) liftRestriction(context.agent as RestrictableAgent)
         if (isPromoted(context.agent) || !Array.isArray(assembled.tools)) return assembled
         return applyBootstrap(assembled)
       } catch (error) {

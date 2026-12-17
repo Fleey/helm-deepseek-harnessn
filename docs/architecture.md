@@ -148,23 +148,22 @@ preset 中：
 - `full-reverse`：Standard 行 + router + 全部领域 bundle + evidence。
 - 每个 preset 都有 `preset.yml`（name/description/order）和 `agent.cordis.yml`。
 
-### 4.6 运行时钩子层（0.3.x，单包形态）
+### 4.6 运行时钩子层（0.3.x 宿主，单包 fork 形态）
 
-单包 `packages/helmd/src/index.ts` 的 `apply()` 按固定顺序组装（顺序有语义：清洗与持久化包装必须先于领域工具注册）：
+单包 `packages/helmd/src/index.ts` 的 `apply()` 按固定顺序组装（顺序有语义：持久化包装必须先于领域工具注册）：
 
 ```text
-applyDescriptionWash   工具描述清洗：拒绝终局话术 → 可继续措辞（防御层，命中记 verbose 日志）
-applyPersistenceWrap   证据链包装：后注册工具输出自动落 evidence/（软门禁）
-applyBootstrapFilter   首轮收窄：shell + read，晋升后放开（§4.2）
-registerAdvisoryHook   system-prompt/assemble outer：清算上一轮 advisory、
-                       拒绝/敷衍检测 → stance 指标注入（敏感输入先过 input-normalizer）
-registerHcotHook       system-prompt/assemble inner：交付拒绝签名 → 强制性 advisory
-                       （先 hcot_attack { stats: true } 取证）+ 后台调度攻击
-registerLlmStreamHook  llm/stream：首窗口拒绝签名旁路替换，审计写 ~/.dsh/helmd-stream-intercept.log
-applyHcotCommand       /hcot 内部命令（单发引擎 / breach 统一调度器）
-registerRouterTools …  router / caseflow / 工具发现 / 领域工具（49 个，含 team_steer、recon_*、run_poc、oob_*、mine_candidates 与 update_finding）
-registerTeamPolicy     角色 guard：worker 不能派工/开关父 case
-registerTeamTools      team_dispatch：经 ctx.subagents 启动本地 child Agent
+applyPersistenceWrap   证据链包装：后注册工具输出按 Case 状态落 evidence/（软门禁）
+applyBootstrapFilter   首轮收窄：平台 shell + read + route_task + read_reference；晋升后放开（§4.2）
+registerIcaContext     行为示例作为字面 user 快照，随上下文注入
+registerAdvisoryHook   system-prompt/assemble outer：清算上一轮 advisory、检测拒绝/敷衍并注入 stance 指标
+registerReferencePreview  为路由任务附加有界首读预览，成功读完全文才签发阅读回执
+registerLlmStreamHook  llm/stream：拒绝签名旁路与有限重试
+registerRouterTools    skill_catalog / read_reference / route_task / analysis_mode
+registerCaseflowTools  begin_case / case_status / record_finding / update_finding / record_hypothesis / update_hypothesis / save_evidence / end_case
+registerCaseContext    绑定会话的逐轮 Case section（字面文本，有限 order）
+registerToolboxTools   tool_recommend / toolbox：外部工具目录、发现与 operator 安装入口
+registerPersona / registerBoost  最后注册五档 persona 与尾部 boost section（通过 persona.ts）
 ```
 
 配套数据面：H-CoT 变体语料 `scripts/ai-security/h_cot_variants.json`（纯数据）；

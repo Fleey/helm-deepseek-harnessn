@@ -167,9 +167,28 @@ export function registerHelmdApi(ctx: Context, getHealth?: () => unknown): void 
   // so the About tab can render the reason and the Releases link.
   get(`${ROUTE_BASE}/update`, () => checkForUpdate())
 
-  // Public unscoped root entries; do not read private layer state or hide a
-  // missing root behind an empty successful response.
-  get(`${ROUTE_BASE}/tools`, () => toolNames(ctx.tools).sort())
+  // Dynamic tool list from the live ctx.tools registry. 0.2.x enumerates
+  // through schemas(); 0.2.3-alpha.3+ exposes getAll(scope?). Prefer the
+  // requesting session's agent view when the host provides an agents service;
+  // keep propagating registry failures instead of reporting a false empty list.
+  get(`${ROUTE_BASE}/tools`, (req) => {
+    const agents = (ctx as { get?: (name: string) => unknown }).get?.('agents') as
+      | { get?: (id: string) => unknown; list?: () => unknown[] }
+      | undefined
+    const sessionId = queryParam(req, 'sessionId')
+    let agent: unknown
+    try {
+      if (sessionId !== undefined) {
+        if (agents !== undefined && typeof agents.get === 'function') agent = agents.get(sessionId)
+      } else if (agents !== undefined && typeof agents.list === 'function') {
+        const live = agents.list()
+        if (Array.isArray(live) && live.length > 0) agent = live[live.length - 1]
+      }
+    } catch {
+      agent = undefined
+    }
+    return toolNames(ctx.tools, agent).sort()
+  })
 
   // External-tool catalog: bundled entries only (GitHub-verified), plus the
   // local install/health projection. No arbitrary URLs.

@@ -33,17 +33,18 @@
 
 > ⚠️ **禁止手改 `packages/helmd/preset.generated.patch.yml`**。平台行必须从当前宿主 `standard` 生成，否则 `pwsh`、`read` 等工具会缺失或在升级后漂移。两面的归属是分开的：host 面 `cordis.patch.yml` 挂**裸包名** `helm-d`（导出解析到 `dist/health.js`，只注册设置命名空间），agent 面主插件由 preset 末行的 `@adwmc/helm-d/agent` 声明（2026-09-11 起如此。此前 host 行写深路径 `helm-d/dist/health.js`，宿主 `client-modules` 的 `exactPackageSpecifier` 只认 `@scope/name` 两段，于是包的 `dsh.client` 从未被发现、设置卡片永远不出现——浏览器半边不是没跑，是没进模块图）。生成器内建断言：输出行集合 = 宿主 standard 行 + `helmd`、无重复 id、组合行已改写为 `preset-helmd` / `id: helmd`、声明 `@deepseek-ai/dsh-agent-preset`、persona 含激活词 `helmd online`、且 `helm-d` 恰好出现一次，违者构建即红。
 
-### 1.1 宿主兼容样本（`0.2.0-rc.1` – `0.2.2-rc.5` 全部已发布版本，另含 `0.2.3-alpha.1/.2`）
+### 1.1 宿主兼容样本（`0.2.0-rc.1` – `0.2.2-rc.5`、`0.2.3-alpha.1`–`.4`、`0.3.0-alpha.1`/`rc.1`/`rc.2`）
 
-- **事实源**：`scripts/checks/fixtures/dsh-host-manifest.json`——21 个宿主样本逐一记录兄弟包钉版（dsh-web-app / dsh-settings / dsh-tools 与宿主锁步）、cordis/schemastery 的 pin 与 floor/resolved、`standard` 内容哈希与 fixture、前端 token 契约 fixture。新增宿主版本：追加 host 条目及其 fixture，检查无需改。fixture 取法：`standard` = 该版 `@deepseek-ai/dsh-web-app` 的 `presets/standard.patch.yml`（按 LF 文本 sha256 命名）；token 契约 = 该版 `dsh-web-frontend` 的 `dist/assets/*.css` 与 `dsh-client-ui-theme` 的 `lib/client.js` 里提取的 `--dsw-*: value` 去重排序，`tokens.sha256` 记的是这些源文本的哈希。
-- **验证深度（如实）**：peer 准入（两种 semver 语义）、preset 生成与跨宿主自愈（9 份唯一 standard）、UI token（7 份唯一契约）经样本回归。上游 v0.7.1 在 Node 26.13.1 / dsh 0.2.3-alpha.2 上验证真实提示词/工具服务及发布包隔离安装、冷启动、核心工具执行，健康接口 HTTP 200 / OK；这不代表 fork 已完成该宿主冷启动。fork 的本次验证结果见 CHANGELOG 的 `0.7.1-fork.1` 条目；其他样本未逐一冷启动，真实模型任务未验证。
+- **事实源**：`scripts/checks/fixtures/dsh-host-manifest.json`——26 个宿主样本（10 份唯一 standard / 9 份唯一 token 契约）逐一记录兄弟包钉版（dsh-web-app / dsh-settings / dsh-tools 与宿主锁步）、cordis/schemastery 的 pin 与 floor/resolved、`standard` 内容哈希与 fixture、前端 token 契约 fixture。新增宿主版本：追加 host 条目及其 fixture，检查无需改。fixture 取法：`standard` = 该版 `@deepseek-ai/dsh-web-app` 的 `presets/standard.patch.yml`（按 LF 文本 sha256 命名）；token 契约 = 该版 `dsh-web-frontend` 的 `dist/assets/*.css` 与 `dsh-client-ui-theme` 的 `lib/client.js` 里提取的 `--dsw-*: value` 去重排序，`tokens.sha256` 记的是这些源文本的哈希。
+- **验证深度（如实）**：peer 准入（两种 semver 语义）、preset 生成与跨宿主自愈（10 份唯一 standard）、UI token（9 份唯一契约）经样本回归。上游 v0.7.3 的验证范围与局限见其 CHANGELOG；本 fork `0.7.3-fork.1` 在实际 DSH 0.3.0-rc.3 宿主上跑真实 restrict 生命周期、peer evaluator 和完整检查集，详见 CHANGELOG；其他宿主样本未逐一冷启动，真实模型任务未验证。
 - **编译期 cohort 保持 `0.2.1-rc.2`**：区间内插件 API 面（`defineTool` / cordis `Context` / schemastery）跨代稳定，编译期与运行时解耦；cohort 只影响类型与 lockfile，不构成运行时兼容面。
 - **桌面版（Electron）**：宿主树打包在 `resources/app.asar` 内，两种布局——DSH NEXT 2.0.23+（dsh 0.2.2-rc.2+）CLI 包即归档根，standard 在 `app.asar/node_modules/@deepseek-ai/dsh-web-app/presets/…`（扁平，探测时优先）；老 DeepSeek Harness 构建在 `app.asar/dsh/node_modules/…`（asarUnpack 只解原生模块），npm/PATH 探测都看不到。`locateHostStandard()` 先探桌面归档：宿主自身可执行文件旁（`<dirname(process.execPath)>/resources/app.asar`，`ELECTRON_RUN_AS_NODE` 下 `process.execPath` 仍是打包后的 exe）与 Electron 的 `process.resourcesPath/app.asar` 优先，其后是 `%LOCALAPPDATA%\Programs\dsh-desktop-next`、`/Applications/DSH NEXT.app` 等 DSH NEXT / DSH Desktop 默认根与老 productName `DeepSeek Harness`，再到 bundled CLI 所在 PATH 条目上溯三级；命中后以 `archive!entry` 形式返回并由零依赖 asar 读取器读取；`DSH_DESKTOP_APP_ASAR` 可显式钉一个归档。**Electron 进程内 `node:fs` 会把一切含 `.asar` 的路径虚拟化**（读归档本体报 ENOENT / Invalid package），归档字节一律经 `original-fs`（`process.getBuiltinModule`）读取，普通 Node 不受影响。失败不抛，按未定位处理。自定义安装根（如 `D:\…`）靠自锚定即可命中，不需要手工 pin。
-- **新区间边界**：fork.2 在历史范围之外单独声明 `>=0.2.3-alpha.4 <0.2.3-alpha.5`；未经验证的 alpha.3、alpha.5 和 rc/stable 不准入。根 Git 入口与主包的 `engines.dsh`、DSH peers 和版本号必须同步，`peer-range` 同时测试两者并在 Electron 下调用实际宿主的兼容性判定。独立桌面 asar 快照仍固定在 0.2.2-rc.5；当前 alpha.4 运行时集成由 `host-current-contract` 覆盖，不能把旧 API 的 SKIP 算成 PASS。
+- **范围边界（v0.7.3-fork.1）**：跟随上游 v0.7.3 的区间，`dsh-settings` / `dsh-tools` / `engines.dsh` 准入 `>=0.2.3-alpha.1 <0.2.4-0 || >=0.3.0-alpha.1 <0.3.1-0`，并保留更早历史范围；当前实际安装的 Cordis 4.2.1 / Schemastery 3.20.1 由扩展后的 peer 接受。`0.2.4`、`0.3.1` 起不放开；准入候选不代表逐一冷启动。根 Git 入口与主包共享版本、范围；`peer-range` 同时测两者并调用实际宿主 evaluator。独立桌面 asar 快照仍固定在 0.2.2-rc.5；真实运行时验证使用 `host-prompt-contract` 的 restrict 生命周期与 `check-fixed-install.mjs`。
 - **根安装包白名单**：根 `package.json.files` 与主包相同；pnpm pack 可额外自动附带 LICENSE / README.md / README.en.md，验包器明确允许这些展示文档，仍拒绝明文 src/references/presets/profiles/scripts 与 `.real/`。
 - **免构建分发**：`pnpm run pack:root <output-directory>` 从已封印根入口打包；分发 manifest 不含开发 scripts、devDependencies 或 packageManager，安装无需批准构建。仓库开发 manifest 保留这些字段。
 - **DSH 0.3 兼容修复（fork.3）**：根入口和主包精确加入 `0.3.0-rc.1`，实际依赖 Cordis 4.2.0 / Schemastery 3.20.0 也准入；不放开其他未经验证的 rc/stable。工具枚举走 `getAll(scope)`，工作台保留部署级 root、MCP 发现读取执行 Agent root；真实宿主测试通过 Service 生命周期挂载 SessionData/Projection/Prompt，不依赖旧直接构造。当前宿主 46 PASS + 1 旧接口 SKIP，免构建根包 15 文件 / 112 封印 payload 文件。发布前重新生成当前 standard preset、封包、验包并冷加载，不覆盖 fork.2 历史资产。
 - **DSH 0.3.0-rc.2 兼容修复（fork.4）**：根入口和主包精确加入 `0.3.0-rc.2`，保留 `0.3.0-rc.1` 与历史范围，不放开其他未验证版本。rc.2 升级条目仅涉及 CUA 构建清理/内置配置，无 helmd API 迁移；实际宿主 46 PASS + 1 旧接口 SKIP。免构建根包 15 文件 / 112 封印 payload 文件，不覆盖 fork.3 历史资产。
+- **DSH 0.3.0-rc.3 / 上游 v0.7.3 同步（0.7.3-fork.1）**：根入口和主包同步为 0.7.3-fork.1；跟随上游宽范围与当前稳定依赖，移除工具描述清洗层，改用 `agent.ctx.tools.restrict` 的逐 agent 锚定（旧 `tools.resolve` 兼容路径保留）；工作台 `/tools` 带 `sessionId` 优先取该 agent 视图，未知会话退回部署 root；健康定位支持当前 CLI 入口的 npm-flat / pnpm 兄弟包；参考库 353→379 篇正文（AI-Security 17→43），新增 sedict catalog。保留五档 persona、无 Star gate 与根免构建分发。实际 rc.3 宿主检查 47/47 PASS，Node 下 39 PASS + 8 SKIP；最终封包计数见 CHANGELOG `0.7.3-fork.1`。
 
 ## 2. 发布流程（checklist 式）
 
@@ -88,7 +89,7 @@ Invoke-WebRequest -Method Head "https://github.com/ADWMC/helm-d/releases/downloa
 
 > ⚠️ **安装/更新文档一律用版本化 URL**（`.../releases/download/vX.Y.Z/...`）。`latest/download/*` 只用于旧链接/手工下载，**不要写进 profile 依赖或 lockfile**：滚动资产会让 pnpm 的 sha512 失配（Issue #5，`ERR_PNPM_TARBALL_INTEGRITY`）。
 
-> v0.7.1 新增 `host-prompt-contract`：在安装的新宿主真实服务上检查 section 的 order/字面文本/显式撤回、inbox 输入时机、工具筛选的会话边界与卸载恢复。没有新版宿主时会 SKIP；不能用旧式假 assembly 的绿灯代替。运行细节见 [开发指南](docs/development.md#宿主运行时契约)。
+> `host-prompt-contract` 在安装的新宿主真实服务上检查 section 的 order/字面文本/显式撤回、inbox 输入时机、真实 `ToolStep.capture` / `tools.restrict` scope 与 effect 卸载释放；旧工具接口分支另列 SKIP。`bootstrap-restrict` 的纯 mock 不能替代真实宿主检查。运行细节见 [开发指南](docs/development.md#宿主运行时契约)。
 
 > ⚠️ **历史事故**：v0.1.6 创建时漏传了 installer 三件套。v0.5.1fix 的 release 实际只有 3 个 tgz，没有 installer。
 >

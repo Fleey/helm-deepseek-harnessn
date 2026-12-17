@@ -163,6 +163,52 @@ await report.check('GET /tools uses getAll on root-registry hosts and preserves 
   }
 })
 
+await report.check('GET /tools enumerates the requesting session agent view, falling back to the latest live agent or the app root', async () => {
+  const previousTools = services.tools
+  const previousAgents = services.agents
+  const calls = []
+  const root = [{ name: 'global_tool' }]
+  const scoped = {
+    'sid-1': [{ name: 'read' }, { name: 'route_task' }, { name: 'bash' }],
+    'sid-2': [{ name: 'glob' }],
+  }
+  services.tools = {
+    getAll: (scope) => {
+      calls.push(scope)
+      if (scope === undefined) return root
+      return scoped[scope.id] ?? []
+    },
+  }
+  services.agents = {
+    get: (id) => (id in scoped ? { id } : undefined),
+    list: () => [{ id: 'sid-2' }],
+  }
+  try {
+    const bound = await call(`${ROUTE_BASE}/tools`, { url: `${ROUTE_BASE}/tools?sessionId=sid-1` })
+    assert.equal(bound.status, 200, bound.error)
+    assert.deepEqual(bound.payload.data, ['bash', 'read', 'route_task'])
+    assert.deepEqual(calls.at(-1), { id: 'sid-1' })
+
+    const latest = await call(`${ROUTE_BASE}/tools`)
+    assert.equal(latest.status, 200, latest.error)
+    assert.deepEqual(latest.payload.data, ['glob'])
+    assert.deepEqual(calls.at(-1), { id: 'sid-2' })
+
+    const unknown = await call(`${ROUTE_BASE}/tools`, { url: `${ROUTE_BASE}/tools?sessionId=not-a-session` })
+    assert.deepEqual(unknown.payload.data, ['global_tool'])
+    assert.equal(calls.at(-1), undefined)
+
+    // Without an agents service, the deployment root stays visible as before.
+    services.agents = undefined
+    const unbound = await call(`${ROUTE_BASE}/tools`)
+    assert.deepEqual(unbound.payload.data, ['global_tool'])
+    assert.equal(calls.at(-1), undefined)
+  } finally {
+    services.tools = previousTools
+    services.agents = previousAgents
+  }
+})
+
 for (const name of ['intercept']) {
   await report.check(`GET /${name} answers 200`, async () => {
     const { status, payload } = await call(`${ROUTE_BASE}/${name}`)

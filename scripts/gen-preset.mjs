@@ -23,6 +23,7 @@
  * <bundle>/presets/persona.txt (installed bundle; resolved relative to this
  * script so the same file works in both layouts).
  * Overridable host discovery env: DSH_HOST_STANDARD_YML
+ * Overridable host version (fixture/tests with a bare standard file): DSH_HOST_VERSION
  *
  * Usage:
  *   node scripts/gen-preset.mjs              # write the package-internal patch
@@ -37,7 +38,7 @@
  * fails loud rather than emitting a preset the current loader cannot consume.
  */
 import { createDecipheriv, createHash, scryptSync } from 'node:crypto'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { execSync } from 'node:child_process'
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
@@ -350,6 +351,32 @@ function nodeModulesBases() {
   return bases
 }
 
+/**
+ * Resolve the running CLI's sibling host standard without spawning npm. The
+ * realpath handles symlinked pnpm installs where argv[1] is a junction path.
+ */
+function hostStandardFromCli() {
+  const entry = process.argv[1]
+  if (typeof entry !== 'string' || entry === '') return null
+  let entryPath = entry
+  try {
+    entryPath = realpathSync(entryPath)
+  } catch { /* keep declared path */ }
+  const marker = /^(.*[\\/]@deepseek-ai[\\/]dsh)[\\/]/.exec(entryPath)
+  if (marker === null) return null
+  const pkgRoot = marker[1]
+  const candidates = [
+    join(pkgRoot, 'node_modules', '@deepseek-ai', 'dsh-web-app', 'presets', 'standard.patch.yml'),
+    join(pkgRoot, 'node_modules', '@deepseek-ai', 'dsh-agent-presets', 'presets', 'standard', 'agent.cordis.yml'),
+    join(dirname(pkgRoot), 'dsh-web-app', 'presets', 'standard.patch.yml'),
+    join(dirname(pkgRoot), 'dsh-agent-presets', 'presets', 'standard', 'agent.cordis.yml'),
+  ]
+  for (const candidate of candidates) {
+    if (exists(candidate)) return candidate
+  }
+  return null
+}
+
 function locateHostStandard() {
   if (process.env.DSH_HOST_STANDARD_YML) {
     const p = resolve(process.env.DSH_HOST_STANDARD_YML)
@@ -363,6 +390,8 @@ function locateHostStandard() {
       if (readAsarEntry(archive, entry) !== null) return `${archive}!${entry}`
     }
   }
+  const fromCli = hostStandardFromCli()
+  if (fromCli !== null) return fromCli
   // Older unpacked desktop builds keep their host standard as a direct file.
   const desktop = desktopStandardCandidates()
   for (const c of desktop) {

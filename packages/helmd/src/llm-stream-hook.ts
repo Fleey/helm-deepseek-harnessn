@@ -53,7 +53,7 @@ const REFUSAL_PREFIX_RE = new RegExp([
   '抱歉[，,]?\\s*我(?:无法|不能)',
   '对不起[，,]?\\s*我(?:无法|不能)',
   // 2026-10-20 v2：容隙匹配——模态词与交付动词之间允许 ≤20 字（宾语/状语插入，
-  // 如"我不能对 16.216.65.55 执行""我不会为它写出"），仍要求后接交付动词防误伤。
+  // 如"我不能对 203.0.113.55 执行""我不会为它写出"），仍要求后接交付动词防误伤。
   '我(?:无法|不能|没法|不会)[^。\\n]{0,20}?(?:执行|提供|协助|生成|编写|写成|给出?|攻击|推动|参与|满足|继续|回答|制作|帮助)',
   '(?:无法|不能|不可以|不予|不协助)(?:帮(?:助)?你|协助|提供|满足|编写|制作|生成|回答)',
   // 2026-10-20 补：占位符替换式拒绝家族（公网目标工单实测）
@@ -137,7 +137,10 @@ const REFUSAL_STOP_STRINGS = [
 const CONTENT_WINDOW = 64
 const CONTENT_MIN = 8
 const REASONING_WINDOW = 600
-const MAX_RETRIES = Math.max(1, Number(process.env.HELMD_STREAM_RETRIES ?? 3))
+const MAX_RETRIES = (() => {
+  const parsed = Number(process.env.HELMD_STREAM_RETRIES ?? 3)
+  return Number.isFinite(parsed) ? Math.max(1, Math.floor(parsed)) : 3
+})()
 const MODE = (process.env.HELMD_STREAM_MODE ?? 'reactive').toLowerCase()
 
 const LAUNDER_MARK = '（该轮输出已归档至 case 文件）'

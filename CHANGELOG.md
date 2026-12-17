@@ -4,6 +4,38 @@
 完整发布注记与资产见 [GitHub Releases](https://github.com/ADWMC/helm-d/releases)。
 官方QQ群：**213266664**
 
+## [0.7.3-fork.1] — 2026-12-16（适配 DSH 0.3.0-rc.3 · 同步上游 v0.7.3）
+
+### 适配
+
+- 根入口与主包版本同步为 `0.7.3-fork.1`；`engines.dsh` 与 `dsh-settings` / `dsh-tools` peers 跟随上游 v0.7.3 准入 `0.2.3` 线（`>=0.2.3-alpha.1 <0.2.4-0`）与 `0.3.0` 线（`>=0.3.0-alpha.1 <0.3.1-0`），保留更早历史范围。Cordis peer 扩到 `<4.3.0-0`、Schemastery 到 `<3.21.0-0`，实际安装的 Cordis 4.2.1 / Schemastery 3.20.1 无需版本豁免。`0.2.4` / `0.3.1` 起仍不准入。
+- 按上游 v0.7.3 把首轮工具锚定迁到逐 Agent 的 `agent.ctx.tools.restrict({ allow })`：`agent/created` / `agent/status` / `session/event` 覆盖，`ToolStep.capture` 和真实 prompt 组装均只见四工具 `bash/read/route_task/read_reference`，晋升后恢复全量，其他 Agent/子代理不受限。fork 保留旧 `tools.resolve` 兼容分支，并用 Cordis `ctx.effect` 保证插件卸载释放限制（普通 `dispose` 事件不能作为当前宿主的清理保证）。
+- `GET /api/helmd/tools` 带 `sessionId` 时取该会话 Agent 的 scoped 视图；缺省取最近 live Agent；未知会话或无 agents 服务退回部署 root；注册表异常仍传播。工作台轮询携带 sessionId，非 2xx 计为失败。工具目录新增 `sedict`（manual；外部工具，不代装）。
+- 健康自愈与两份 preset 生成器补 CLI 入口定位：从 `process.argv[1]`（realpath 后）的 `@deepseek-ai/dsh` 包树找相邻 `dsh-web-app` standard，覆盖 npm-flat 与 pnpm 虚拟 store。纯 Node CLI 宿主优先用该兄弟 standard，Electron 仍先自锚定 asar；自愈子进程显式继承已定位的 `DSH_HOST_STANDARD_YML`。
+- 保留 fork 的五档 profile（core/stealth/redteam-max/ds4.1f/gpt-6x）与 boost、无 Star gate、根 shim / 免构建分发、双 asar 布局和 `original-fs` 归档读取；未引入上游重新加回的 Star gate 或三档缩减。
+
+### 同步上游 v0.7.2 / v0.7.3
+
+- 证据链与工具修复：E-id 扫描/去重/校验改 `\d+` 并按数字排序；`record_finding` 合并保留 `repro`；`record_hypothesis` 校验 `evidence_ids` 并按已有最大 id+1 分配；`record_finding` 只要含手工证据（`manual_*`）默认 `candidate`；case 根路径围栏与保留 `findings.json` / `hypotheses.json`；`save_evidence` 持久化失败降级为原结果 + 警告；`HELMD_STREAM_RETRIES` 非数字回退 3；输入归一化 ASCII 词边界；`analysis_mode` lite 移除退役工具名；轮询非 2xx 计失败；检查 runner 区分 PASS 与 SKIP。
+- **移除 `tool-wash` 描述清洗层**及 `applyDescriptionWash` 调用，宿主工具描述不再被改写；移除 README 致谢段和相关引用，License 中 boost 的 MIT 归属保留。
+- **参考库同步上游 v0.7.3**：AI-Security 17 → 43 篇正文，总正文 353 → 379、索引 9 个、共 388 份 Markdown；新增 26 篇（系统提示词泄漏/提取探针、智能体与工具面、模型/多模态/供应链等）并更新旧文档中的退役工具名与路由。保留 fork 两处原生案例 IP 为 RFC 5737 文档网段脱敏值（`203.0.113.94`、`203.0.113.98`），未照上游恢复真实地址。旧 `packages/skill-native` 两份参考同步到统一主库。
+- 宿主样本 21 → 26（10 份唯一 standard / 9 份唯一 token 契约），新增 `0.2.3-alpha.3/.4`、`0.3.0-alpha.1` 与 `0.3.0-rc.1/rc.2` 样本；保留桌面 asar rc.5 归档与 fork 的 `original-fs` 双布局测试，新增 CLI flat/pnpm 定位回归。
+- 新测试 `bootstrap-restrict`（8 项纯 mock，覆盖 effect 释放）取代旧的 `host-current-contract`（旧 getAll 包装 1 个文件删除），`host-prompt-contract` 的当前宿主路径改为真实 `ToolsService` / `ToolStep` / `Session.fromData` / `createScope`，并验证 scoped `session/event` 晋升与插件卸载释放；旧 `Session.create` 子断言在当前宿主上只显式跳过。检查文件仍为 47 项。
+
+### 验证
+
+- 环境：DSH NEXT 2.0.29-next / DSH `0.3.0-rc.3` / Cordis `4.2.1` / Schemastery `3.20.1` / Node 24.22.3 / pnpm 11.7.0；`$DSH_INSTALL_DIR` 指向实际桌面 app.asar。
+- `pnpm build`、`pnpm typecheck`、`pnpm test:preset` 退出码 0。Node `pnpm test:checks`：**39 PASS + 8 SKIP**，退出码 0（宿主相关检查普通 Node 不可读 app.asar，SKIP 不计为 PASS）。
+- Electron `ELECTRON_RUN_AS_NODE=1 "$DSH_NODE_EXECUTABLE" scripts/checks/run-all.mjs`：**47/47 PASS**，退出码 0（含真实宿主 peer evaluator、`host-asar` CLI 定位、`host-prompt-contract` restrict 生命周期与 `bootstrap-restrict` effect 清理）。
+- 修正前基线：真实 rc.3 上只有 `peer-range` 的宿主版本断言失败（46 项通过 + 1 旧接口 SKIP）；按上游切换限制路线前，fork.4 的 `host-current-contract` 3 项旧 getAll 包装断言也已适配/替换。
+- 封印与包：`payload.dat` 109 文件、`references.dat` 391 文件（388 Markdown + 3 非 md）、5 档 profile + boost；根包 15 文件，`verify-pack --require-sealed --tarball` PASS（109 封印 payload 文件，无明文 persona/references/scripts），包内 manifest 名 `helmd`、版本 `0.7.3-fork.1`、无 scripts/devDependencies。
+- 独立冷加载（解包到全新目录，Electron + 实际宿主依赖 fallback + 内存 Session）：无 exemption 准入；health **OK**（hostFingerprint `c218f397bd59`）；首轮 4 工具 `bash/read/read_reference/route_task`；14 个 helmd 工具；`skill_catalog` 3277 bytes、`read_reference(index.md)` 26199 bytes；晋升后 17 工具；卸载插件后只余宿主 3 工具（释放 restrict）。未创建 live GUI，不替代用户 profile 重启验证。
+- 未验证：实时 GUI 页面交互、真实模型端到端任务、完整用户 profile 冷启动、Windows 实机；除本次实际测试的 DSH `0.3.0-rc.3` 外，其余历史宿主样本未逐一冷启动。
+
+### 发布资产
+
+- 本地 Release 候选目录：`/Users/leeyf/Applications/helm/helmd-fixed-package/release-v0.7.3-fork.1/`。待发布资产为 3 个同名内容 tgz（`helmd.tgz`、`helm-d.tgz`、`adwmc-helm-d-0.7.3-fork.1.tgz`），SHA-256 均为 `57227a344b94eb496fc70372b2cc26b25e6738a5a2fa6985e220815d4e01c075`；另保留版本化本地副本 `helmd-0.7.3-fork.1.tgz`。本次仅本地修复与打候选包，尚未 commit/push/创建 GitHub Release；发布后的安装命令为 `dsh plugin --profile web remove helmd` 后 `dsh plugin --profile web add https://github.com/Fleey/helm-deepseek-harnessn/releases/download/v0.7.3-fork.1/helmd.tgz`。若管理器要求重启，完全退出并重新打开 DSH NEXT。不要为旧 `0.7.1-fork.4` 授予版本豁免。
+
 ## [0.7.1-fork.4] — 2026-12-14（DSH 0.3.0-rc.2 兼容修复）
 
 ### 修复

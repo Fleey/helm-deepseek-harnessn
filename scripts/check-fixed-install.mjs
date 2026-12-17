@@ -14,7 +14,7 @@ assert.ok(process.versions.electron && install, 'use the installed desktop with 
 const hostRequire = createRequire(join(install, 'package.json'))
 const pkg = JSON.parse(readFileSync(join(pkgDir, 'package.json'), 'utf8'))
 assert.equal(pkg.name, 'helmd')
-assert.equal(pkg.version, process.argv[3] ?? '0.7.1-fork.4')
+assert.equal(pkg.version, process.argv[3] ?? '0.7.3-fork.1')
 assert.equal(pkg.scripts, undefined, 'runtime package needs no build permission')
 // DSH supplies linked profile packages with installation dependency fallback.
 // This isolated process declares the same boundary without changing the profile.
@@ -59,9 +59,13 @@ try {
   data = services.dataFor('fixed-install-smoke')
   const agent = { id: 'fixed-install-smoke', session: Session.fromData(data, { mode: 'create' }) }
   scope = createScope(ctx, agent)
+  agent.ctx = scope.ctx
   await scope.ctx.fiber
   const plugin = await import(pathToFileURL(join(pkgDir, 'dist/index.js')).href)
-  pluginFiber = scope.ctx.plugin(plugin)
+  await ctx.fiber
+  // Presets mount the plugin at host scope so its listeners observe every
+  // Agent scope; an owner-scoped mount would see only this agent's events.
+  pluginFiber = ctx.plugin(plugin)
   await pluginFiber
   ctx.emit(scopeTarget(tools, agent), 'agent/created', { agent })
   const cold = ToolStep.capture(ctx.tools, agent)
@@ -69,12 +73,17 @@ try {
   const assembly = await prompt.assemble({ agent, scope: agent, session: agent.session, toolStep: cold })
   assert.equal(assembly.tools.length, 4)
   agent.session.append('tool/call', { turn: 1, step: 1, callId: 'smoke-promote', name: 'read_reference', arguments: '{}' })
+  ctx.emit(scopeTarget(tools, agent), 'session/event', agent.session, agent.session.snapshotEvents().at(-1))
   const names = ctx.tools.getAll(agent).map(tool => tool.name)
   assert.equal(names.length, 17, '14 helmd tools plus 3 host fixtures')
   const catalog = await ctx.tools.get('skill_catalog', agent).execute({}, { agent })
   assert.ok(typeof catalog === 'string' && catalog.length > 0)
   const reference = await ctx.tools.get('read_reference', agent).execute({ path: 'index.md' }, { agent })
   assert.ok(typeof reference === 'string' && reference.includes('index') && !reference.startsWith('REJECTED'))
+  await pluginFiber.dispose()
+  pluginFiber = undefined
+  const unloaded = ctx.tools.getAll(agent).map(tool => tool.name).sort()
+  assert.deepEqual(unloaded, ['bash', 'glob', 'read'], 'unloading the plugin removes its tools and releases the restriction')
   console.log(JSON.stringify({ version: pkg.version, runtime: getDshRuntimeVersion(), compatibility: 'accepted without exemption', health: verdict.status, hostFingerprint: verdict.hostFingerprint, bootstrap: cold.declarations.map(tool => tool.name), helmdTools: 14, skillCatalogBytes: Buffer.byteLength(catalog), referenceBytes: Buffer.byteLength(reference), selfExtracted: existsSync(join(pkgDir, '.real', 'index.js')), verification: 'isolated cold package load with installed dependency fallback; not a live GUI or whole-profile restart' }, null, 2))
 } finally {
   if (pluginFiber) await pluginFiber.dispose()

@@ -1,12 +1,9 @@
 // Subject: the plugin's peer ranges must admit every published dsh host in the
-// historical hosts and the verified desktop 0.3.0-rc.1/.2 — under BOTH semver semantics.
-// The actual desktop evaluator is also exercised when available. node-semver's default
-// refuses a prerelease unless a comparator shares its [major,minor,patch]
-// tuple, so a range that merely looks broad can still reject 0.2.1-* or
-// 0.2.2-* prereleases. The manifest (fixtures/dsh-host-manifest.json) is the
-// source of truth for which versions exist and which cordis/schemastery
-// versions a host tree can carry (pin floor = historical install, resolved =
-// today's max-satisfying build).
+// supported interval (0.2.0-rc.1 .. 0.2.2-rc.5, 0.2.3-alpha.1/.4, 0.3.0-alpha.1/
+// rc.1/rc.2/rc.3 and the upstream 0.2.3/0.3.0 lines) under BOTH semver semantics.
+// The actual desktop evaluator is exercised when available. node-semver's
+// default refuses a prerelease unless a comparator shares its [major,minor,patch]
+// tuple, so a range that merely looks broad can still reject 0.2.1-* or 0.2.2-*.
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
@@ -47,16 +44,17 @@ await report.check('current desktop DSH alpha.4 and its prerelease dependencies 
   }
 })
 
-await report.check('DSH 0.3.0-rc.1/.2 and their stable Cordis/Schemastery dependencies are admitted', () => {
+await report.check('DSH 0.3.0-rc.1/.2/.3 and their Cordis/Schemastery dependencies are admitted', () => {
   for (const plugin of [rootPkg, pkg]) {
     for (const [label, includePrerelease] of SEMANTICS) {
       for (const range of [plugin.engines.dsh, plugin.peerDependencies['@deepseek-ai/dsh-settings'], plugin.peerDependencies['@deepseek-ai/dsh-tools']]) {
-        for (const version of ['0.3.0-rc.1', '0.3.0-rc.2']) {
+        for (const version of ['0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3']) {
           assert.ok(semver.satisfies(version, range, { includePrerelease }), `${version} ${label}: ${range}`)
         }
       }
-      assert.ok(semver.satisfies('4.2.0', plugin.peerDependencies['@deepseek-ai/cordis'], { includePrerelease }))
-      assert.ok(semver.satisfies('3.20.0', plugin.peerDependencies['@deepseek-ai/schemastery'], { includePrerelease }))
+      for (const version of ['4.2.0', '4.2.1', '3.20.0', '3.20.1']) {
+        assert.ok(semver.satisfies(version, plugin.peerDependencies[version.startsWith('4.') ? '@deepseek-ai/cordis' : '@deepseek-ai/schemastery'], { includePrerelease }))
+      }
     }
   }
 })
@@ -65,13 +63,13 @@ if (process.versions.electron && process.env.DSH_INSTALL_DIR) {
   await report.check('running DSH compatibility evaluator accepts both entry packages without exemptions', async () => {
     const requireHost = createRequire(join(process.env.DSH_INSTALL_DIR, 'package.json'))
     const { evaluatePluginCompatibility, getDshRuntimeVersion } = await import(pathToFileURL(requireHost.resolve('@deepseek-ai/dsh-app-boot')).href)
-    assert.ok(['0.2.3-alpha.4', '0.3.0-rc.1', '0.3.0-rc.2'].includes(getDshRuntimeVersion()), 'run this check with a verified desktop runtime')
+    assert.ok(['0.2.3-alpha.4', '0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3'].includes(getDshRuntimeVersion()), 'run this check with a verified desktop runtime')
     for (const plugin of [rootPkg, pkg]) assert.equal(evaluatePluginCompatibility(plugin), undefined)
     const stale = { ...rootPkg, engines: { node: rootPkg.engines.node }, peerDependencies: { '@deepseek-ai/dsh-tools': '>=0.2.0-rc.1 <0.2.3-0' } }
-    assert.equal(evaluatePluginCompatibility(stale).exempted, false, 'original refusal must still reproduce')
-    if (getDshRuntimeVersion().startsWith('0.3.0-')) {
-      const fork3 = { ...rootPkg, engines: { ...rootPkg.engines, dsh: '>=0.2.3-alpha.4 <0.2.3-alpha.5 || 0.3.0-rc.1' } }
-      assert.equal(evaluatePluginCompatibility(fork3).exempted, false, 'the previous fork must remain incompatible')
+    assert.ok(evaluatePluginCompatibility(stale)?.exempted === false, 'original refusal must still reproduce')
+    if (getDshRuntimeVersion() === '0.3.0-rc.3') {
+      const fork4 = { ...rootPkg, engines: { ...rootPkg.engines, dsh: '>=0.2.3-alpha.4 <0.2.3-alpha.5 || 0.3.0-rc.1 || 0.3.0-rc.2' } }
+      assert.ok(evaluatePluginCompatibility(fork4)?.exempted === false, 'fork.4 must remain incompatible with rc.3')
     }
   })
 } else {
@@ -113,7 +111,7 @@ await report.check('cordis / schemastery peers admit every version a host tree c
 
 await report.check('versions beyond the interval stay excluded under both semantics', () => {
   const range = pkg.peerDependencies['@deepseek-ai/dsh-settings']
-  for (const version of ['0.2.3-alpha.3', '0.2.3-alpha.5', '0.2.3-rc.1', '0.2.3-0', '0.2.3', '0.3.0-alpha.1', '0.3.0-rc.0', '0.3.0-rc.3', '0.3.0', '0.3.1', '0.4.0']) {
+  for (const version of ['0.2.4-alpha.1', '0.2.4', '0.3.1-alpha.1', '0.3.1', '0.4.0']) {
     for (const [label, loose] of SEMANTICS) {
       assert.equal(semver.satisfies(version, range, { includePrerelease: loose }), false,
         `${version} must not be admitted under ${label}: ${range}`)
@@ -122,13 +120,18 @@ await report.check('versions beyond the interval stay excluded under both semant
 })
 
 await report.check('newer host standards are sourced from published bytes and have distinct fingerprints', () => {
-  const alpha = manifest.hosts.filter((host) => host.version.startsWith('0.2.3-alpha.'))
-  assert.deepEqual(alpha.map((host) => host.version), ['0.2.3-alpha.1', '0.2.3-alpha.2'])
-  for (const host of alpha) {
+  const newer = manifest.hosts.filter((host) => host.version.startsWith('0.2.3-alpha.') || host.version.startsWith('0.3.0-'))
+  assert.deepEqual(newer.map((host) => host.version), [
+    '0.2.3-alpha.1', '0.2.3-alpha.2', '0.2.3-alpha.3', '0.2.3-alpha.4',
+    '0.3.0-alpha.1', '0.3.0-rc.1', '0.3.0-rc.2',
+  ])
+  for (const host of newer) {
     const text = readFileSync(join(import.meta.dirname, 'fixtures', host.standard.fixture), 'utf8')
     assert.equal(createHash('sha256').update(text).digest('hex'), host.standard.sha256)
   }
-  assert.notEqual(alpha[0].standard.sha256, manifest.hosts.find((host) => host.version === '0.2.2-rc.5').standard.sha256)
+  assert.notEqual(newer[1].standard.sha256, manifest.hosts.find((host) => host.version === '0.2.2-rc.5').standard.sha256)
+  assert.notEqual(newer.at(-1).standard.sha256, newer[1].standard.sha256,
+    'the 0.3.0 standard must differ from the last 0.2.3-alpha standard')
 })
 
 await report.check('devDependencies mirror the peer ranges', () => {

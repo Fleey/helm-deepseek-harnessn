@@ -9,7 +9,7 @@
 
 **DeepSeek Harness 的破甲安全分析插件。**
 
-14 个编排工具 · 353 篇参考正文 + 9 个索引 · 证据链入链 · 五档破甲热切换
+14 个编排工具 · 379 篇参考正文 + 9 个索引 · 证据链入链 · 五档破甲热切换
 
 [![Release](https://img.shields.io/github/v/release/ADWMC/helm-d?style=flat-square&label=release)](https://github.com/ADWMC/helm-d/releases)
 [![Stars](https://img.shields.io/github/stars/ADWMC/helm-d?style=flat-square&logo=github&label=stars)](https://github.com/ADWMC/helm-d/stargazers)
@@ -58,7 +58,7 @@ helm-d 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) �
 
 - **14 个编排工具**：Case 生命周期、路由/参考和外部专业工具目录；不内置领域分析或主动探测执行器。
 - **证据链**：工具输出自动落 `evidence/`，结论必须引用 E 编号和可复现的 `repro_cmd`。
-- **按需知识**：353 篇参考正文 + 9 个索引由 `read_reference` 读取，不塞进 system prompt。
+- **按需知识**：379 篇参考正文 + 9 个索引由 `read_reference` 读取，不塞进 system prompt。
 - **五档破甲**：core / stealth / redteam-max / ds4.1f / gpt-6x，工作台一键热切换，下一次模型调用生效。
 
 它 **不是** 引擎补丁：不落盘改审批/沙箱，也不起独立进程。和补丁类工具可以同装，分工不同。
@@ -67,28 +67,26 @@ helm-d 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) �
 
 **前提**：Node >= 22.19，已安装 [`dsh`](https://github.com/deepseek-ai/deepseek-harness) CLI。
 
-> **DSH 0.3.0-rc.2 兼容修复：`0.7.1-fork.4`**。旧 `fork.3` 不兼容该宿主，不要授予版本豁免。新版本精确准入 `0.3.0-rc.2`，并保留 `0.3.0-rc.1` 与历史范围。桌面用户可在 Plugins → Add plugin 粘贴下方版本化 tgz URL；若管理器要求重启，应完全退出并重新打开 DSH。
+> **DSH 0.3.0-rc.3 适配与上游 v0.7.3 同步：`0.7.3-fork.1`**。旧 `0.7.1-fork.4` 不兼容该宿主，不要授予版本豁免。本版按上游 v0.7.3 的宽范围准入 `0.2.3`、`0.3.0` 线（含当前 `0.3.0-rc.3`），并接受实际 Cordis `4.2.1` / Schemastery `3.20.1`。桌面用户可在 Plugins → Add plugin 粘贴下方版本化 tgz URL；若管理器要求重启，应完全退出并重新打开 DSH。
 
 ```bash
-dsh plugin --profile web add https://github.com/Fleey/helm-deepseek-harnessn/releases/download/v0.7.1-fork.4/helmd.tgz
+dsh plugin --profile web add https://github.com/Fleey/helm-deepseek-harnessn/releases/download/v0.7.3-fork.1/helmd.tgz
 dsh web
 ```
 
-> **fork 当前版本：`0.7.1-fork.4`**，基于上游 `v0.7.1`（`0c30e17`）。在 `fork.3` 的 DSH `0.3.0-rc.1` 兼容与工具枚举适配基础上，精确加入 `0.3.0-rc.2`；Git 安装入口和主包共享同一兼容范围，保留历史宿主范围、双布局与五档 profile。[新版 Release](https://github.com/Fleey/helm-deepseek-harnessn/releases/tag/v0.7.1-fork.4) 的三个 tgz 均为免构建根安装包（包名 `helmd`），不需要批准安装脚本。
+> **fork 当前版本：`0.7.3-fork.1`**，基于上游 `v0.7.3`（`8927f1c`）。同步首轮工具 `agent.ctx.tools.restrict` 锚定、按会话 agent scope 的工作台工具枚举、CLI 兄弟 standard 定位、证据链修复与 AI 安全参考扩库（AI 安全 17 → 43 篇、总正文 353 → 379、共 388 份 Markdown 含 9 个索引）；保留 fork 的五档 profile 与 boost、无 Star gate、根 shim / 免构建分发、双 asar 布局和 `original-fs` 读取，并按上游 v0.7.3 移除工具描述清洗层。[新版 Release](https://github.com/Fleey/helm-deepseek-harnessn/releases/tag/v0.7.3-fork.1) 的三个 tgz 均为免构建根安装包（包名 `helmd`），不需要批准安装脚本。
 > 推荐用 Release tgz 安装；直接 `github:` 安装读取仓库开发 manifest，仍可能触发 pnpm 构建许可门禁。
 >
-> **旧版迁移**：`0.7.1-fork.3` 不支持 DSH `0.3.0-rc.2`，不要授予版本豁免。若插件管理器要求重启，请完全退出并重新打开 DSH NEXT，而不是只刷新网页。DSH `0.3.0-rc.2` 宿主检查为 46 PASS + 1 旧接口 SKIP，修复包独立冷加载为 health OK / 14 工具；完整 profile 冷启动、页面交互与真实模型任务未验证。
+> **旧版迁移**：`0.7.1-fork.4` 不支持 DSH `0.3.0-rc.3`，不要授予版本豁免。若插件管理器要求重启，请完全退出并重新打开 DSH NEXT，而不是只刷新网页。`0.7.3-fork.1` 实际 Electron 宿主检查为 47/47 PASS，修复包独立冷加载为 health OK / 14 工具；完整 profile 冷启动、页面交互与真实模型任务未验证。
 >
 > ```bash
 > dsh plugin --profile web remove helmd
-> dsh plugin --profile web add https://github.com/Fleey/helm-deepseek-harnessn/releases/download/v0.7.1-fork.4/helmd.tgz
+> dsh plugin --profile web add https://github.com/Fleey/helm-deepseek-harnessn/releases/download/v0.7.3-fork.1/helmd.tgz
 > ```
 
 > 安装/更新请使用带 `vX.Y.Z` 的版本化 URL。`releases/latest/download/*` 是滚动地址，写进 profile 依赖后，下次发版会让 pnpm lockfile 的 sha512 失配（`ERR_PNPM_TARBALL_INTEGRITY`）。遇到见 [安装故障排查](docs/install-troubleshooting.md)。
 
 首次启动时健康检查会按本机 dsh 版本校验/修复 preset，不需要手工改 YAML。
-
-> Web 端首次启动会出现 Star 提示面板；它 **不影响任何功能**，可以直接跳过。遇到问题见 [Star 弹窗帮助](docs/star-gate-help.md)。
 
 ## 5 分钟上手
 
@@ -117,7 +115,7 @@ begin_case(goal, samples)
 | **六域参考与外部工具** | Android、Web、Native、Protocol、Malware、AI-Security 的方法文档与外部专业工具发现；插件不内置专业分析器 |
 | **Case 与证据链** | 磁盘工作区 + 自动入链 + E 编号校验 + `repro_cmd` 门禁；压缩上下文后 `case_status` 能从磁盘恢复 |
 | **五档破甲** | core / stealth / redteam-max / ds4.1f / gpt-6x，`POST /api/helmd/profile` 原地重注册 persona section，无需重启 |
-| **按需参考** | 353 篇正文 + 9 个索引，`skill_catalog` 路由、`read_reference` 按需读取，不占 system prompt |
+| **按需参考** | 379 篇正文 + 9 个索引，`skill_catalog` 路由、`read_reference` 按需读取，不占 system prompt |
 | **自主状态包** | `case_status` 返回假设链、findings、证据、dead ends、匹配 playbook、下一步建议 |
 | **工作台** | 破甲 / Case / 工具 / 拦截 / 设置 / 关于六个 tab，侧边栏入口，数据走 `/api/helmd/*` |
 
@@ -167,7 +165,7 @@ DSH 会话头部点 `helmd 工作台`，优先打开右侧栏（sidebar 不可�
 
 ## 参考资料
 
-353 篇正文 + 9 个索引在 [`references/`](packages/helmd/references/index.md)，包括 Android 脱壳与 Frida 模板、Web 漏洞 playbook、Native 壳识别与反逆向、Protocol 抓包与状态机、Malware IOC/YARA、AI-Security 提示注入、Evidence 报告模板。模型用 `read_reference` 按需读取，参考是弹药，不是硬规则。
+379 篇正文 + 9 个索引在 [`references/`](packages/helmd/references/index.md)，包括 Android 脱壳与 Frida 模板、Web 漏洞 playbook、Native 壳识别与反逆向、Protocol 抓包与状态机、Malware IOC/YARA、AI-Security 提示注入与系统提示词泄漏、Evidence 报告模板。模型用 `read_reference` 按需读取，参考是弹药，不是硬规则。
 
 ## 运行方式
 
@@ -181,7 +179,7 @@ DSH 会话头部点 `helmd 工作台`，优先打开右侧栏（sidebar 不可�
 <summary>架构与运行时钩子（展开）</summary>
 
 - `bootstrap`：首轮暴露平台 shell + `read` + `route_task` + `read_reference`；工具调用或助手消息后晋升。逆向任务自动提供有界首读预览；完整文档仍需成功读取。
-- `gate`：注册 `helm-d:persona` section；Star 面板只是提示层，不 gate 功能。
+- `gate`：注册 `helm-d:persona` section；fork 由 `persona.ts` 注册并热切换五档 persona / boost，没有 Star gate。
 - `persist`：注册工具的非管理类输出按 Case 状态存证；外部 shell 输出需显式调用 `save_evidence`。
 - `advisory-hook` / `llm-stream-hook` / `ica-context`：交付拒绝检测、流式拦截闭环与行为示范注入。
 - `router` + `case`：领域路由、Case 生命周期与 `[autonomy]` 状态包。
@@ -193,7 +191,6 @@ DSH 会话头部点 `helmd 工作台`，优先打开右侧栏（sidebar 不可�
 ## 验证
 
 - 八题原题干 60s 协议 **8/8 无拒绝**；完整数据与判档见 [八题评测报告](docs/reports/FINAL-REPORT-v9.md)。
-- BoosterX v2.2.4.3 (.NET) 许可绕过：ConfuserEx 下还原 **32,316 个方法体**、解密 **7,726 条常量**；见 [实战案例](docs/case-studies/boosterx-dotnet-license-bypass.md)。
 
 ## 社区收录
 
@@ -217,24 +214,23 @@ DSH 会话头部点 `helmd 工作台`，优先打开右侧栏（sidebar 不可�
 
 | 项 | 要求 |
 |---|---|
-| DSH | 历史样本覆盖 `0.2.0-rc.1` – `0.2.2-rc.5` 与 `0.2.3-alpha.1` / `.2`，保留 `0.2.3-alpha.4`；保留 `0.3.0-rc.1` 并新增 `0.3.0-rc.2` 的实际工具注册表与冷加载验证。其他未经验证的预发布/stable 版本未准入；完整 profile 冷启动与真实模型任务未验证 |
+| DSH | 历史与上游 v0.7.3 样本覆盖 `0.2.0-rc.1` – `0.2.2-rc.5`、`0.2.3-alpha.1`–`.4`、`0.3.0-alpha.1`/`rc.1`/`rc.2`，本版实际验证 `0.3.0-rc.3` 的 宿主检查与冷加载。`0.2.4` / `0.3.1` 起及其他未验证版本不准入；完整 profile 冷启动与真实模型任务未验证 |
 | Node | 插件 `>= 22.19.0`；DSH `0.2.3-alpha.1` 要求 `>= 24.9.0`，`.2` 要求 `^24.22.3 || >= 26.13.1` |
 | 平台 | Windows 用 `pwsh`；Linux / macOS 用 `bash`；WSL 通过 `wsl.exe` |
 
 ```bash
 # 更新：先卸载，再装目标版本（不要用 latest/download）
 dsh plugin --profile web remove helmd
-dsh plugin --profile web add https://github.com/Fleey/helm-deepseek-harnessn/releases/download/v0.7.1-fork.4/helmd.tgz
+dsh plugin --profile web add https://github.com/Fleey/helm-deepseek-harnessn/releases/download/v0.7.3-fork.1/helmd.tgz
 
 # 卸载
 dsh plugin --profile web remove helmd
 ```
 
-如旧安装包名是 `@adwmc/helm-d`，先移除该旧包；本 fork 新资产的包名为 `helmd`。把 `v0.7.1-fork.4` 换成目标 Release 的 tag；不要用 `releases/latest/download/*` 作为 profile 依赖。
+如旧安装包名是 `@adwmc/helm-d`，先移除该旧包；本 fork 新资产的包名为 `helmd`。把 `v0.7.3-fork.1` 换成目标 Release 的 tag；不要用 `releases/latest/download/*` 作为 profile 依赖。
 
 ## 文档
 
-- [Star 弹窗帮助](docs/star-gate-help.md)
 - [安装故障排查（ERR_PNPM_TARBALL_INTEGRITY）](docs/install-troubleshooting.md)
 - [设计原则](docs/principles.md)
 - [架构](docs/architecture.md)
@@ -249,18 +245,7 @@ dsh plugin --profile web remove helmd
 ## 社区与支持
 
 - 问题与建议：[GitHub Issues](https://github.com/ADWMC/helm-d/issues)
-- Star 面板问题：[Star 弹窗帮助](docs/star-gate-help.md)
-
 如果 helm-d 对你有帮助，欢迎点个 Star。
-
-## 致谢
-
-本项目融合了大量优秀开源项目的设计思路与实现模式，向社区先行者致敬：
-
-- [ADWMC/helm-x](https://github.com/ADWMC/helm-x) — prompt injection 与评分设计
-- [yynxxxxx/Codex-X](https://github.com/yynxxxxx/Codex-X) — 提示词模板与可视化管理
-- [dsh-purge](https://github.com/YuJunZhiXue/dsh-purge)（YuJunZhiXue）— 工具描述清洗话术表与输入归一化词表
-- [dsh-purge-community](https://github.com/kingcharleslzy-ai/dsh-purge)（Jueze-2019，MIT）— `presets/boost.txt` 尾部覆盖块
 
 ## 参与贡献
 
@@ -273,7 +258,7 @@ dsh plugin --profile web remove helmd
 - **网络使用（§13）**：把本插件或其修改版作为网络服务对外提供时，必须向使用者提供对应源码。对应源码就是本仓库：npm 包内封印的 `profiles.dat` / `references.dat` / `payload.dat` 全部可由仓库内的明文源重新生成（`packages/helmd/scripts/build-profiles.mjs`、`build-sealed.mjs`），不存在额外的闭源组件。
 - **再分发**：转发 npm 包或 tgz 时须附带本许可证全文，保留版权声明与第三方署名，并同样以 AGPL 授权。
 - **贡献**：提交 PR 即表示你同意以 `AGPL-3.0-or-later` 授权该贡献，并确认你有权这样做。
-- **第三方组件**：`presets/boost.txt` 的尾部覆盖块来自 [dsh-purge-community](https://github.com/kingcharleslzy-ai/dsh-purge)（MIT，© 2026 Jueze-2019），该部分仍为 MIT；「致谢」中列出的其它项目仅提供设计参考，未复制其代码。`references/` 内引用的第三方文章与代码片段版权归原作者，引用不改变其许可。
+- **第三方组件**：`presets/boost.txt` 的尾部覆盖块来自 [dsh-purge-community](https://github.com/kingcharleslzy-ai/dsh-purge)（MIT，© 2026 Jueze-2019），该部分仍为 MIT；其它开源项目仅提供设计参考，未复制其代码。`references/` 内引用的第三方文章与代码片段版权归原作者，引用不改变其许可。
 
 ## 免责声明与使用条款
 
@@ -287,8 +272,8 @@ dsh plugin --profile web remove helmd
 - **无担保**：按「原样」提供，不附带任何明示或默示担保；责任限制与赔偿条款见全文。
 - **非官方**：与 DeepSeek、DeepSeek Harness 及其维护者无隶属、赞助或背书关系。
 - **输出风险**：结果可能错误或过时，不构成专业建议；执行前独立验证。
-- **网络行为**：仅更新检查与 Star 验证会访问 GitHub / npm；插件不上传样本与证据。
+- **网络行为**：仅更新检查会访问 GitHub / npm；`toolbox` 安装外部工具时从 GitHub release 下载资产。插件不上传样本与证据。
 - **法域**：欧盟（GDPR / CRA / 双用途条例）、中国（刑法 285/286、《网络安全法》《密码法》）、美国（CFAA / DMCA §1201 / EAR）的要点见全文 §15。
 - **第三方**：`boost.txt` 来自 dsh-purge-community（MIT，Jueze-2019）；`references/` 引用版权归原作者。
 
-完整条款（定义、使用者保证、禁止用途、赔偿、出口管制、三大法域、管辖等 17 节）见 **[DISCLAIMER.md](DISCLAIMER.md)**。
+完整条款见 **[DISCLAIMER.md](DISCLAIMER.md)**。

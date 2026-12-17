@@ -14,11 +14,11 @@
 
 - 使用 `@deepseek-ai/dsh-persona`，`complete: true`，`includeRuntimeContext: false`。
 - 内容是工程代理工作规范（真实、克制、可验证、最小改动、证据交付）。
-- 不再使用 `ctx.systemPrompt.section(...)` 注入第二份系统提示。
+- fork 的单包形态由 `packages/helmd/src/persona.ts` 通过宿主 `systemPrompt.section()` 注册 `helm-d:persona` / `helm-d:boost` 动态 section；切换档位即替换该 section。
 
 ## 3. 首轮锚定
 
-- 首个顶层请求只暴露一个平台 shell + `read`；子 agent 始终看到完整工具目录。
+- 首个顶层请求只暴露平台 shell + `read` + `route_task` + `read_reference`；子 agent 始终看到完整工具目录。
 - 晋升依据 durable session events，默认 `tool/call` 或 `assistant/message` 任一先发生。
 - bootstrap 失败时降级为完整目录，绝不让会话不可用。
 
@@ -37,12 +37,12 @@
 ## 6. 渐进披露与自包含
 
 - 主入口只放路由与目录，细粒度内容按需加载。
-- 每个领域 bundle 自包含 `src/` + `references/` + `scripts/`。
+- 当前为单包 `packages/helmd`，不再按领域拆 bundle；`src/` 与 `references/` 都在该包内，专业分析由外部工具执行。
 - 不把整本知识库塞进上下文，控 token。
 
 ## 7. 工具获取阶梯（v0.2.0）
 
-- 内置工具优先；能力缺口先 `find_tool()` 检索 GitHub / 搜索引擎的现成方案，落地 `<工作区>/helmd-tools/` 并登记 `TOOLS.md`。
+- 内置工具优先；能力缺口由 `toolbox` 查询 / 安装外部工具到 `$DSH_HOME/helmd-tools/`，专业操作由宿主 shell 执行后用 `save_evidence` 入链。
 - 自写脚本是最后手段：仅限 `<case>/scripts/`，且在 CASE.md 记录理由。
 - 外部工具输出必须经 `save_evidence()` 入证据链，才能作为结论依据。
 - 破坏性或难以恢复的操作前确认精确目标与影响范围。

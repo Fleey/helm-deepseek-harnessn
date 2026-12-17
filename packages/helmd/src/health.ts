@@ -25,7 +25,7 @@
  */
 import { createHash } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
-import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -247,12 +247,44 @@ export function readHostStandardText(located: string): string {
 }
 
 /**
+ * Resolve the running CLI's sibling host standard without requiring npm or PATH
+ * probes. npm-flat and pnpm virtual-store installs keep dsh-web-app adjacent to
+ * the realpath of the @deepseek-ai/dsh package.
+ */
+function hostStandardFromCli(): string | null {
+  const entry = process.argv[1]
+  if (typeof entry !== 'string' || entry === '') return null
+  let entryPath = entry
+  try {
+    entryPath = realpathSync(entryPath)
+  } catch { /* keep declared path */ }
+  const marker = /^(.*[\\/]@deepseek-ai[\\/]dsh)[\\/]/.exec(entryPath)
+  if (marker === null) return null
+  const pkgRoot = marker[1]
+  const candidates = [
+    join(pkgRoot, 'node_modules', '@deepseek-ai', 'dsh-web-app', 'presets', 'standard.patch.yml'),
+    join(pkgRoot, 'node_modules', '@deepseek-ai', 'dsh-agent-presets', 'presets', 'standard', 'agent.cordis.yml'),
+    join(dirname(pkgRoot), 'dsh-web-app', 'presets', 'standard.patch.yml'),
+    join(dirname(pkgRoot), 'dsh-agent-presets', 'presets', 'standard', 'agent.cordis.yml'),
+  ]
+  for (const candidate of candidates) {
+    if (existsSync(candidate)) return candidate
+  }
+  return null
+}
+
+/**
  * Locate the installed dsh's shipped standard preset without spawning npm
  * (this runs on the session server). Same probe order as scripts/gen-preset.mjs.
  */
 function locateHostStandard(): string | null {
   const env = process.env.DSH_HOST_STANDARD_YML
   if (env && existsSync(env)) return env
+  // A plain Node CLI host is the package named by argv[1]. Its sibling
+  // dsh-web-app is authoritative even when an unrelated desktop app is also
+  // installed; only the Electron binary itself may self-anchor its archive.
+  const fromCli = hostStandardFromCli()
+  if (fromCli !== null && process.versions.electron === undefined) return fromCli
   // Desktop installs first: the bundled host inside app.asar is the one that
   // actually loads the plugin, and an npm-global dsh beside it is unrelated.
   for (const archive of desktopAsarCandidates()) {
@@ -260,6 +292,7 @@ function locateHostStandard(): string | null {
       if (readAsarEntry(archive, entry) !== null) return `${archive}!${entry}`
     }
   }
+  if (fromCli !== null) return fromCli
   // Older unpacked desktop builds keep host node_modules as a real directory:
   //   app/  — probe the Electron resources roots (process.resourcesPath in
   //           process, or the well-known install locations).
@@ -475,7 +508,7 @@ function artifactVerdict(health: HelmdHealth): string {
  * already decided (via {@link shouldRepair}) that writing is allowed; this only performs it
  * and keeps the previous file as `.bak` first.
  */
-function autoHealPreset(): { healed: boolean; verdict: string } {
+function autoHealPreset(hostPath: string): { healed: boolean; verdict: string } {
   const gen = resolveGenerator()
   if (gen === null) return { healed: false, verdict: 'unavailable (no generator)' }
   const target = presetPatchPath()
@@ -495,10 +528,15 @@ function autoHealPreset(): { healed: boolean; verdict: string } {
     const desktopEnv = process.versions.electron
       ? { ELECTRON_RUN_AS_NODE: '1' }
       : {}
+    // Pass the standard already located by this process so an argv-only CLI
+    // layout (npm-flat or a pnpm virtual store) still resolves in the child.
+    const locatedEnv = hostPath !== '' && !hostPath.includes('!')
+      ? { DSH_HOST_STANDARD_YML: hostPath }
+      : {}
     const res = spawnSync(process.execPath, [gen, '--out', target], {
       encoding: 'utf8',
       timeout: 60_000,
-      env: { ...process.env, ...desktopEnv },
+      env: { ...process.env, ...desktopEnv, ...locatedEnv },
     })
     if (res.status !== 0) {
       const why = String(res.stderr || res.error?.message || '').trim().split('\n').slice(-1)[0] ?? ''
@@ -510,7 +548,9 @@ function autoHealPreset(): { healed: boolean; verdict: string } {
     if (packageName !== SUBPACKAGE_NAME) {
       writeFileSync(target, retargetAgentRow(readFileSync(target, 'utf8'), packageName), 'utf8')
     }
-    const anchor = process.platform === 'win32' ? '[pwsh, read]' : '[bash, read]'
+    const anchor = process.platform === 'win32'
+      ? '[pwsh, read, route_task, read_reference]'
+      : '[bash, read, route_task, read_reference]'
     return { healed: true, verdict: `restart dsh and assert the first request is ${anchor} (MAINTENANCE §8)` }
   } catch (e) {
     return { healed: false, verdict: `failed (${(e as Error).message})` }
@@ -610,7 +650,7 @@ export function evaluateHealth(): HelmdHealth {
     first.autoHeal = reportOnlyVerdict(first.status, policy)
     return first
   }
-  const outcome = autoHealPreset()
+  const outcome = autoHealPreset(first.hostPath)
   if (!outcome.healed) {
     first.autoHeal = outcome.verdict
     return first

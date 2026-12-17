@@ -11,7 +11,7 @@
 | pnpm | `11.7.0`（`package.json#packageManager`） |
 | 宿主 | dsh 已安装才能跑全部 `test:checks` |
 
-当前兼容样本覆盖 dsh `0.2.0-rc.1`–`0.2.2-rc.5` 及 `0.2.3-alpha.1/.2`；后两版的宿主依赖、preset 与 UI token 来自已发布 npm 包。alpha.2 的宿主要求 Node `^24.22.3 || >=26.13.1`（高于本项目的 Node 编译下限）；上游 v0.7.1 的验证环境为 Node 26.13.1 / pnpm 11.7.0 / dsh 0.2.3-alpha.2；本 fork 同步验证使用 Node 24.21.0 / pnpm 11.7.0，以及 DSH NEXT 2.0.24-next（dsh 0.2.2-rc.5）的 Electron RunAsNode 通道，尚未验证 alpha.2 冷启动。开发依赖仍由 `pnpm-workspace.yaml` 固定在 0.2.1-rc.2。v0.7.1 发布包延续 0.2.2-rc.5 的固定 standard fixture 基线，其他宿主安装时依赖指纹校验和自愈重新生成。
+当前宿主 manifest 覆盖 dsh `0.2.0-rc.1`–`0.2.2-rc.5`、`0.2.3-alpha.1`–`.4` 及 `0.3.0-alpha.1`/`rc.1`/`rc.2` 共 26 个样本（10 份唯一 standard、9 份唯一 token 契约）。上游 v0.7.3 已验证的宿主组合见其 CHANGELOG；本 fork 的最新验证环境为 DSH NEXT 2.0.29-next / dsh `0.3.0-rc.3` / Cordis 4.2.1 / Schemastery 3.20.1，开发编译依赖仍由 `pnpm-workspace.yaml` 固定在历史 cohort。发布包 preset 的目标哈希由当前宿主 standard 生成；其他宿主安装时由指纹校验与自愈重新生成。
 
 ```bash
 corepack enable
@@ -26,7 +26,7 @@ pnpm test:checks
 ### DSH 0.2.3-alpha.4 兼容修复
 
 - `0.7.1-fork.2` 的根安装包与主包同时声明 `engines.dsh`，保留历史范围并单独加入 `>=0.2.3-alpha.4 <0.2.3-alpha.5`，不默认准入未经验证的预发布版本。真实运行宿主是 DSH NEXT 2.0.25-next / DSH 0.2.3-alpha.4 / Node 24.22.3。
-- alpha.4 使用工具根注册表；`tools.resolve` 已删除，prompt waterfall 不再包含工具列表。新宿主的首轮工具筛选必须发生在 `getAll(agent)` / `ToolStep.capture` 前，旧接口保留兼容路径。`host-current-contract` 使用实际宿主服务验证，`host-prompt-contract` 只覆盖旧接口，其 SKIP 必须单独报告。
+- alpha.4 使用工具根注册表；`tools.resolve` 已删除，prompt waterfall 不再包含工具列表。当时 fork.2 的 `host-current-contract` 用 `getAll` 包装适配首轮筛选；该脚本随后在 `0.7.3-fork.1` 被上游 `agent.ctx.tools.restrict` 路线替代并删除。现行 `host-prompt-contract` 在真实宿主验证 restrict 生命周期（旧 `tools.resolve` 宿主走兼容分支），`bootstrap-restrict` 是无需宿主的纯 mock，不能替代真实宿主验证。
 - Session 类从 `dsh-session` 移到 `dsh-session-store`，新会话通过 `ArraySessionData` + `Session.fromData` 构造；测试定位器优先读取新包，仍保留旧宿主入口。
 - 桌面真实宿主检查：`ELECTRON_RUN_AS_NODE=1 "$DSH_NODE_EXECUTABLE" scripts/checks/run-all.mjs`。普通 Node 无法读取 app.asar，宿主检查的 SKIP 不证明兼容。构建 pnpm 前将所选 Node 24.22.3 的 bin 放到 PATH 前，避免 pnpm 包装器选中旧系统 Node。
 - fork.2 使用独立版本化 Release，不复用或覆盖 `0.7.1-fork.1` 历史资产；三个 tgz 为同一份免构建根安装包（`helmd`），历史 `adwmc-helm-d-*` 文件名仅为下载兼容别名。
@@ -41,6 +41,15 @@ pnpm test:checks
 - 迁移依据：运行安装的 v0.2.3-alpha.4 `session-data-service-binding`、`session-state-map`、`agent-creation-registry`、`working-directory-context-plugin`。预设从当前 standard 重新生成并继承宿主行；未使用的 Forge、SSH、Computer Use、subagent provider、session panel activities 和 rewind 条目不改。
 - 使用 Node 24.22.3 / pnpm 11.7.0 完成 `pnpm build` → `pnpm typecheck` → `pnpm test:checks`，随后以实际 Electron RunAsNode 执行检查。47 份检查文件不变，旧接口的 SKIP 单独报告。开发 cohort 保持原钉版，运行时证明使用 DSH 0.3.0-rc.1 实际包。
 - Release 使用 `v0.7.1-fork.3`，三个 tgz 均为同一免构建根包，不覆盖旧资产。根封包脚本同时支持 `npm_execpath` 指向 pnpm.cjs 与独立 @pnpm/exe；本机使用原有 Node 生成器完成 repack.ps1 的生成/封印步骤，未运行 Windows 专用脚本。
+
+### DSH 0.3.0-rc.3 与上游 v0.7.3 同步（0.7.3-fork.1）
+
+- 根入口和主包更新为 `0.7.3-fork.1`，跟随上游宽范围：`engines.dsh` / DSH peers 准入 `0.2.3`、`0.3.0` 线并保留历史范围；Cordis / Schemastery peers 接受实际 rc.3 的 `4.2.1` / `3.20.1`。旧 `0.7.1-fork.4` 仍被真实宿主 evaluator 拒绝，无版本豁免。
+- 首轮工具锚定跟随上游改用 `agent.ctx.tools.restrict({ allow })`，在 `agent/created` / `agent/status` / `session/event` 与真实 `ToolStep.capture` 上生效；晋升解除限制，其他 agent 不受影响。fork 保留旧 `tools.resolve` 分支，并用 `ctx.effect` 挂插件卸载释放限制（当前 Cordis 没有保证会触发名为 `dispose` 的普通事件）。
+- `GET /api/helmd/tools` 对外保留部署 root 错误传播；带 `sessionId` 时优先取该会话 agent 的 scoped 视图，缺省取最近 live agent，未知会话或无 agents 服务退回 root。工作台客户端轮询携带 sessionId，非 2xx 计为失败。
+- 健康自愈与 preset 生成器新增 CLI 入口的 `@deepseek-ai/dsh` 实路径兄弟包定位（npm-flat / pnpm）；纯 Node CLI 宿主优先用其兄弟 standard，Electron 桌面自锚定仍在前面。自愈子进程显式接收已定位的 `DSH_HOST_STANDARD_YML`。
+- 合并 v0.7.2/v0.7.3 的证据链与工具修复：E-id 数字排序与合并、hypothesis 的 evidence_ids 校验与最大 id+1、手工证据默认 candidate、case 根围栏、保留 findings/hypotheses 文件、保存证据失败降级为警告、有限重试上界、输入归一化边界、工具清洗层移除。参考库扩至 379 正文 + 9 索引（AI-Security 43 正文），旧 `skill-native` 同步两份修订；保留 fork 五档 profile 与 boost 和两处原生地址脱敏。
+- 实际验证（2026-12-16，Node 24.22.3 / pnpm 11.7.0）：`pnpm build`、`pnpm typecheck` 通过；Node 的 `pnpm test:checks` 为 39 PASS + 8 SKIP，Electron `ELECTRON_RUN_AS_NODE=1 "$DSH_NODE_EXECUTABLE" scripts/checks/run-all.mjs` 为 47/47 PASS。`host-prompt-contract` 在真实 rc.3 的 `ToolsService` / `ToolStep` / `Session.fromData` / `createScope` 上验证首轮 4 工具、他者完整、scoped session/event 晋升和插件卸载释放；旧 `Session.create` 子断言在当前宿主上只显式跳过，不能算实际 PASS。`host-asar` 新增的 CLI 定位用例覆盖 npm-flat / pnpm 真路径与自愈子进程。免构建根包与冷加载验证结果见 CHANGELOG。
 
 ### DSH 0.3.0-rc.2 兼容修复
 
@@ -74,7 +83,7 @@ pnpm test:checks
 - 动态 section 必须通过 `literalSection()` 提供 `name`、有限数值 `order`、`text` 和 `interpolate: false`。关闭或撤回时传空文本；直接省略会使新版宿主继续保留旧指令。用户文本和参考正文不能作为宿主模板求值。
 - alpha.4 的 assembly waterfall 不再携带工具，且 `tools.resolve` 已删除；首轮筛选在 `getAll(agent)` / `ToolStep.capture` 前生效。旧式宿主保留 `tools.resolve` 与 assembly 工具路径。Cordis facade 经 `cordis.original` 归一，按原始服务共享包装，通过 effect 在最后一个实例卸载时恢复方法。
 - 首轮输入从已消费 inbox 消息或旧版 `user/message` 提取，排除 runtime-context 与取消输入；不能以日志末尾事件名判断用户是否发起任务。
-- `host-prompt-contract` 覆盖旧式工具选择 API；`host-current-contract` 覆盖 alpha.4 的实际根注册表、ToolStep、SessionData 与 prompt 服务。无对应宿主时明确 SKIP，已定位 alpha.4 缺必需 API 时应失败。检查集共 47 项，不能把 SKIP 当作宿主验证通过。
+- `host-prompt-contract` 在旧宿主上覆盖 `tools.resolve` 兼容路径；在 0.2.3-alpha.3+ 宿主上走真实的 `ToolStep.capture` / `tools.restrict`、scoped `session/event` 晋升和 `ctx.effect` 插件卸载释放。`bootstrap-restrict` 是无需宿主的 mock，不能替代真实宿主集成；当前起 `host-current-contract` 的旧 getAll 包装已被上游 restrict 方案替代并删除。检查集共 47 项；无对应宿主时明确 SKIP。
 - 上游 v0.7.1 发布验证（不代表本 fork 已复测）：隔离 `DSH_HOME` 中通过 `dsh plugin --profile web add <本地 tgz>` 安装，`dsh web --no-open --port 19371` 冷启动；临时诊断插件挂载 helmd 会话并实际执行 `route_task` / `read_reference`，检查首轮 4 工具与动态 assembly；携带该隔离实例自己的浏览器凭据访问 `/api/helmd/health`，结果 HTTP 200 / OK。不复用或输出操作者凭据，不触发模型请求。
 
 保护分流的历史纯函数仍在 `packages/helmd/src/protection-route.ts`，但 `protection_route` 已不注册。逆向决策读取 `native/protection-detection-methodology.md` 与 `native/packer-handling.md`，专业工具在外部执行；Case 中的 E-id 只证明已保存资料，不替代理解验证。

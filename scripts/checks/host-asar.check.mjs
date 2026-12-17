@@ -17,7 +17,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -169,6 +169,69 @@ try {
     assert.equal(parsed.hostPath, `${join(resources, 'app.asar')}!${ENTRY_FLAT}`,
       'process.execPath must anchor <exe dir>/resources/app.asar')
     assert.equal(parsed.status, 'OK', 'the shipped artifact must match the self-anchored host')
+  })
+
+  // A CLI launched host names its exact package tree in process.argv[1].
+  // npm-flat and pnpm's virtual store put dsh-web-app beside that tree, which
+  // does not have to be in PATH or under a standard global install prefix.
+  await report.check('a CLI-launched host locates its sibling standard in npm-flat and pnpm layouts', () => {
+    const presetProbe = join(home, 'cli-preset.patch.yml')
+    const fixture = join(fixtures, newest.standard.fixture)
+    copyFileSync(join(home, 'old', 'preset.generated.patch.yml'), presetProbe)
+    process.env.DSH_HOST_STANDARD_YML = ''
+    process.env.DSH_DESKTOP_APP_ASAR = ''
+    process.env.HELMD_PRESET_PATCH = presetProbe
+    delete process.env.HELMD_AUTO_HEAL
+    const priorArgv = process.argv[1]
+    try {
+      const flatRoot = join(home, 'flat')
+      const flatPkg = join(flatRoot, 'node_modules', '@deepseek-ai', 'dsh')
+      const flatEntry = join(flatPkg, 'lib', 'bin.js')
+      const flatHost = join(flatRoot, 'node_modules', '@deepseek-ai', 'dsh-web-app', 'presets', 'standard.patch.yml')
+      mkdirSync(dirname(flatEntry), { recursive: true })
+      mkdirSync(dirname(flatHost), { recursive: true })
+      writeFileSync(flatEntry, '', 'utf8')
+      copyFileSync(fixture, flatHost)
+      const storeRoot = join(home, 'pnpm', 'store', '.pnpm', '@deepseek-ai+dsh@0.3.0-rc.3_hash', 'node_modules')
+      const storePkg = join(storeRoot, '@deepseek-ai', 'dsh')
+      const storeEntry = join(storePkg, 'lib', 'bin.js')
+      const storeHost = join(storeRoot, '@deepseek-ai', 'dsh-web-app', 'presets', 'standard.patch.yml')
+      mkdirSync(dirname(storeEntry), { recursive: true })
+      mkdirSync(dirname(storeHost), { recursive: true })
+      writeFileSync(storeEntry, '', 'utf8')
+      copyFileSync(fixture, storeHost)
+      const linkedScope = join(home, 'pnpm', 'node_modules', '@deepseek-ai')
+      mkdirSync(linkedScope, { recursive: true })
+      symlinkSync(storePkg, join(linkedScope, 'dsh'), 'dir')
+      // A plain CLI host runs on the Node runtime (not the desktop Electron
+      // wrapper), whose self-anchored resourcesPath would otherwise win first.
+      const probe = join(home, 'cli-probe.mjs')
+      writeFileSync(probe, [
+        "import { pathToFileURL } from 'node:url'",
+        "Object.defineProperty(process, 'platform', { value: 'linux' })",
+        "delete process.resourcesPath",
+        "delete process.versions.electron",
+        "const args = process.argv.slice(2)",
+        `Object.defineProperty(process, 'argv', { value: [process.execPath, args[0]] })`,
+        `const health = await import(pathToFileURL(${JSON.stringify(join(distDir, 'health.js'))}).href)`,
+        'const verdict = health.evaluateHealth()',
+        'process.stdout.write(JSON.stringify({ status: verdict.status, hostPath: verdict.hostPath, autoHeal: verdict.autoHeal }))',
+        '',
+      ].join('\n'), 'utf8')
+      const run = (entry) => JSON.parse(execFileSync(process.execPath, [probe, entry], {
+        encoding: 'utf8',
+        env: { ...process.env, PATH: '', DSH_DESKTOP_APP_ASAR: '', DSH_HOST_STANDARD_YML: '', HELMD_PRESET_PATCH: presetProbe, HELMD_AUTO_HEAL: '' },
+      }))
+      const flat = run(flatEntry)
+      assert.equal(flat.hostPath, realpathSync(flatHost), 'flat npm layout must resolve the realpath sibling dsh-web-app standard')
+      assert.equal(flat.status, 'OK', `flat layout host must match the regenerated preset, got ${flat.status}`)
+      assert.match(flat.autoHeal, /^healed \(HOST_UPGRADED → OK\)/, 'auto-heal must pass the located host to its child')
+      const pnpm = run(join(linkedScope, 'dsh', 'lib', 'bin.js'))
+      assert.equal(pnpm.hostPath, realpathSync(storeHost), 'pnpm layout must resolve the realpath sibling standard')
+      assert.equal(pnpm.status, 'OK', `pnpm layout host must match the regenerated preset, got ${pnpm.status}`)
+    } finally {
+      process.argv[1] = priorArgv
+    }
   })
 } finally {
   for (const key of ['DSH_DESKTOP_APP_ASAR', 'DSH_HOST_STANDARD_YML', 'HELMD_PRESET_PATCH', 'HELMD_AUTO_HEAL']) {
