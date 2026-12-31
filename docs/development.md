@@ -44,7 +44,7 @@ pnpm test:checks
 
 ### DSH 0.4.0-rc.1 与上游 v0.7.4–v0.7.5 同步（0.7.5-fork.1）
 
-- 根入口和主包更新为 `0.7.5-fork.1`：`engines.dsh` / `dsh-settings` / `dsh-tools` 在保留历史区间外准入精确 `0.4.0-alpha.1` 与 `0.4.0-rc.1`；Cordis peer 为 `>=4.2.2-alpha.3 <4.3.0-0 || 4.3.0`，Schemastery 为 `>=3.20.2-alpha.3 <3.21.0-0 || 3.21.0`。`0.4.0-rc.2` / `0.4.0` 正式版 / `0.4.1-*` 仍拒绝；真实宿主 evaluator 断言旧 fork 范围与仅 `0.4.0-alpha.1` 的旧范围被拒，无版本豁免。
+- 根入口和主包更新为 `0.7.5-fork.2`（`0.7.5-fork.2` 为渲染进程 `helmdMarkSeq` 修复版，见 CHANGELOG）：`engines.dsh` / `dsh-settings` / `dsh-tools` 在保留历史区间外准入精确 `0.4.0-alpha.1` 与 `0.4.0-rc.1`；Cordis peer 为 `>=4.2.2-alpha.3 <4.3.0-0 || 4.3.0`，Schemastery 为 `>=3.20.2-alpha.3 <3.21.0-0 || 3.21.0`。`0.4.0-rc.2` / `0.4.0` 正式版 / `0.4.1-*` 仍拒绝；真实宿主 evaluator 断言旧 fork 范围与仅 `0.4.0-alpha.1` 的旧范围被拒，无版本豁免。
 - 跟随上游 v0.7.4 / v0.7.5：Electron asar 改为有界读取（帧 + JSON 头 + 所选条目）并保留 fork `original-fs` 读取与双布局定位；生成 preset 时把 `createRequire(baseUrl)` 改写为 `createRequire(realpath(process.argv[1]) 或 process.argv[1])`；Node CLI 宿主优先使用运行入口旁的兄弟 `dsh-web-app` standard。首轮工具在 `agent.ctx.tools.restrict` 之外，再对最终 `getAll(agent)` 目录应用四工具锚定（仅该 agent，晋升/卸载后恢复）。
 - 合并上游 v0.7.5 的 Case 完整性、工作台、流式、安装器、设置与打包门禁修复；参考库只同步 `native/heap-exploitation.md` 的 #19 修订（总正文仍 379、索引 9）。不引入 fork 已删除的 Star gate 相关文件（`gate.ts`、`gate-flow` / `gate-lifecycle` 检查、`.github`、`SECURITY.md`、`DISCLAIMER*.md`、`docs/install-troubleshooting.md`、`probe/*`）。
 - 宿主样本 26 → 31（新增 `0.3.0-rc.4`、`0.3.0-rc.5`、`0.4.0-alpha.1`、`0.4.0-rc.1` 条目；`0.4.0-rc.1` 与 `0.4.0-alpha.1` 的 standard/token 契约逐字节一致，共用 fixture）；新增 `case-integrity` / `client-polling` / `client-interactions` / `review-regressions` / `updater-integrity` / `updater-readonly` / `repack-guard` 辅助，检查文件仍 47 项（`gate-flow` 随 Star gate 移除）。

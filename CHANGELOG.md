@@ -4,7 +4,29 @@
 完整发布注记与资产见 [GitHub Releases](https://github.com/ADWMC/helm-d/releases)。
 官方QQ群：**213266664**
 
-## [0.7.5-fork.1] — 2026-12-30（同步上游 v0.7.5 · Electron 自愈修复 · 适配 DSH 0.4.0-rc.1）
+## [0.7.5-fork.2] — 2026-12-30（修复：恢复上游 v0.7.5 误删的 `helmdMarkSeq` 声明 — 菜单/工作台标签不加载）
+
+### 修复
+
+- **根因（上游 v0.7.5 回归）**：上游 `46d3aaa` 重排 `client.js` 时删除了模块级 `let helmdMarkSeq = 0;`，但 `HelmdMark` 组件仍执行 `++helmdMarkSeq` 生成 SVG mask id。`0.7.5-fork.1` 合入该文件后，fork 的会话头胶囊与工作台标签都会渲染 `HelmdMark`，渲染进程抛 `ReferenceError: helmdMarkSeq is not defined`，`conversation.session.header.actions` 与 `sidebar.right.pane.tab.title` 两个 slot `slot.crashed` / `abdicated`，重启后菜单和工作台入口不加载（宿主日志 `desktop-next.log` 07:29:09Z / 07:29:48Z 可复现）。
+- **修复**：恢复 `packages/helmd/client.js` 的 `let helmdMarkSeq = 0;` 声明（并写明 mask id 必须全局唯一），`scripts/sync-root-shim.mjs` 同步根 `client.js`。仅此一处上游遗漏的声明；TypeScript 对 `client.js` 的静态扫描无其它未声明标识符。
+- **回归检查**：`client-hooks` 新增 `HelmdMark renders a unique SVG mask id without depending on an undeclared counter`，以记录型 React 真实调用 `HelmdMark` 两次并断言两次 mask id 不同。已确认修复前源码上该检查失败（`helmdMarkSeq is not defined`）、修复后通过；检查文件数仍 47，`client-hooks` 断言 11 → 12 项。
+- 包版本：根 `package.json` 与 `packages/helmd/package.json` 1 → `0.7.5-fork.2`；README / README.en / MAINTENANCE / AGENTS / docs/development 安装与状态同步。
+
+### 验证
+
+- 环境：DSH NEXT 2.0.31-next / dsh `0.4.0-rc.1` / Cordis `4.3.0` / Schemastery `3.21.0` / Electron 44.11.5 / Node 24.22.3 / pnpm 11.7.0。
+- `pnpm build`、`pnpm typecheck`、`pnpm test:preset`、`gen-preset --check` 通过；Node 检查 39 PASS + 8 SKIP；Electron 宿主检查 **47/47 PASS**（含新增 `HelmdMark` 回归）；`check-sealed` PASS；`verify-pack --require-sealed` PASS（15 文件 / 106 封印 payload 文件）。
+- 独立冷加载（解包 + Electron + 实际宿主依赖 fallback）：health OK、无豁免、首轮 4 工具、14 个 helmd 工具、自解压成功。
+- 本机 `desktop` 与 `web` profile 升级到 `0.7.5-fork.2` 后重启验证：宿主日志无 `helmdMarkSeq` 错误、`slot.crashed` 不再出现；`plugin_manager list_bundles` 显示 `helmd` 无 `incompatible-version` 错误。
+- 未验证：实时 GUI 逐项点按、真实模型端到端任务、完整 profile 冷启动、Windows 实机；除 `0.4.0-rc.1` 外其他宿主样本未逐一冷启动。
+
+### 发布资产
+
+- 本地 Release 候选目录：`/Users/leeyf/Applications/helm/helmd-fixed-package/release-v0.7.5-fork.2/`。3 个同名内容 tgz（`helmd.tgz`、`helm-d.tgz`、`adwmc-helm-d-0.7.5-fork.2.tgz`，均 4655620 字节）SHA-256 均为 `1a1b45e410f9347e7dc21727a7b9ab8525de45c20107da83eb73d9bdb12d0ae0`；另保留版本化副本 `helmd-0.7.5-fork.2.tgz`。`verify-pack --require-sealed` PASS（15 文件 / 106 封印 payload 文件）。不覆盖 `v0.7.5-fork.1` 已发布资产。
+- 安装/升级：`dsh plugin --profile web remove helmd` 后 `dsh plugin --profile web add https://github.com/Fleey/helm-deepseek-harnessn/releases/download/v0.7.5-fork.2/helmd.tgz`；若管理器要求重启，完全退出并重新打开 DSH NEXT。旧 `0.7.5-fork.1` 不要用版本豁免绕过，直接升到本修复版。
+
+## [0.7.5-fork.1] — 2026-12-30（同步上游 v0.7.5 · Electron 自愈修复 · 适配 DSH 0.4.0-rc.1；已被 0.7.5-fork.2 取代）
 
 ### 适配
 

@@ -41,6 +41,42 @@ await report.check('CaseTab keeps the same hooks when a session binds or closes 
   for (const hook of hooks) assert.ok(hook.index < guard, `${hook[0]} must run before the inactive-case guard`)
 })
 
+// Upstream v0.7.5 dropped the module counter `helmdMarkSeq` while HelmdMark
+// still incremented it: the header capsule and the sidebar tab title crashed
+// with ReferenceError and their slots abdicated (menu gone after restart).
+// Render the real HelmdMark with a recording React so a missing declaration or
+// a non-unique SVG mask id fails here instead of in the running renderer.
+await report.check('HelmdMark renders a unique SVG mask id without depending on an undeclared counter', async () => {
+  const vm = await import('node:vm')
+  const sourceModule = readFileSync(join(repoRoot, 'packages', 'helmd', 'client.js'), 'utf8')
+  const factories = new Map()
+  let renderMark
+  const React = {
+    createElement: (type, props, ...children) => ({ type, props, children }),
+    useMemo: (fn) => fn(),
+  }
+  const context = {
+    window: {
+      __ModuleLoader__: {
+        load: ({ id, factory }) => factories.set(id, factory),
+        require: (id) => factories.get(id)?.(() => React),
+      },
+    },
+    console,
+    capture: (fn) => { renderMark = fn },
+  }
+  vm.runInNewContext(sourceModule.replace('exports.apply = function apply(ctx) {', 'exports.apply = function apply(ctx) { capture(HelmdMark);'), context)
+  const plugin = context.window.__ModuleLoader__.require('@adwmc/helm-d')
+  assert.throws(() => plugin.apply({}), (error) => !/helmdMarkSeq/.test(String(error?.message)), 'the bundle must not throw ReferenceError while applying')
+  assert.equal(typeof renderMark, 'function', 'HelmdMark must be reachable from apply()')
+  const tree = renderMark({ height: 14 })
+  const ids = [...JSON.stringify(tree).matchAll(/helmd-mark-crack-(\d+)/g)].map((match) => match[0])
+  assert.ok(ids.length >= 1, 'the mark must render a mask id')
+  const second = renderMark({ height: 14 })
+  const ids2 = [...JSON.stringify(second).matchAll(/helmd-mark-crack-(\d+)/g)].map((match) => match[0])
+  assert.notEqual(ids[0], ids2[0], 'each mounted mark needs its own mask id')
+})
+
 await checkClientPolling(report, source)
 await checkClientInteractions(report, source)
 report.finish()

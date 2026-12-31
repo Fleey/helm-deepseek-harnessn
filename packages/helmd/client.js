@@ -60,6 +60,11 @@ function CloseIcon(props) {
 	);
 }
 
+// Brand mark shared by the header capsule and the right-sidebar tab. The mask
+// id must be unique per mounted mark (SVG mask ids are document-global), so a
+// module counter feeds it. Upstream v0.7.5 dropped this declaration while
+// HelmdMark still incremented it, throwing ReferenceError in the renderer.
+let helmdMarkSeq = 0;
 function HelmdMark(props) {
 	const height = (props && props.height) || 16;
 	const width = Math.round(height * 206 / 168);

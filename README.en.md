@@ -70,18 +70,18 @@ It is **not** an engine patch: no on-disk changes to approvals or the sandbox, a
 > **DSH 0.4.0-rc.1 adaptation and upstream v0.7.5 sync: `0.7.5-fork.1`**. The older `0.7.3-fork.1` is incompatible with the current DSH NEXT 2.0.31-next (dsh `0.4.0-rc.1` / Cordis `4.3.0` / Schemastery `3.21.0`); do not grant an exemption. This release keeps the historical interval and admits exact `0.4.0-rc.1`, accepting the actual Cordis `4.3.0` / Schemastery `3.21.0`; `0.4.0` stable, `0.4.0-rc.2` and `0.4.1-*` onward remain excluded. Desktop users can paste the versioned tgz URL below into Plugins → Add plugin. Fully quit and reopen DSH if Plugin Manager requires a restart.
 
 ```bash
-dsh plugin --profile web add https://github.com/Fleey/helm-deepseek-harnessn/releases/download/v0.7.5-fork.1/helmd.tgz
+dsh plugin --profile web add https://github.com/Fleey/helm-deepseek-harnessn/releases/download/v0.7.5-fork.2/helmd.tgz
 dsh web
 ```
 
-> **Current fork: `0.7.5-fork.1`**, based on upstream `v0.7.5` (`726021a`). It syncs upstream v0.7.4's bounded Electron asar reader and preset skill-path fix, and upstream v0.7.5's Case integrity, workbench, streaming, installer, settings and packaging-gate fixes plus the expanded host fixtures (30 → 31 host samples, including exact `0.4.0-rc.1`). First-turn anchoring stays on `agent.ctx.tools.restrict` with the four-tool anchor also applied to the final `getAll(agent)` catalog. It retains the fork's five personas and boost, no Star gate, root shim and build-free distribution, both asar layouts and `original-fs` reading; the reference library remains 379 bodies + 9 indexes. All three tgz assets in the [new Release](https://github.com/Fleey/helm-deepseek-harnessn/releases/tag/v0.7.5-fork.1) are the same prebuilt root package (`helmd`), requiring no install approval.
+> **Current fork: `0.7.5-fork.2`** (hotfix), based on upstream `v0.7.5` (`726021a`). `0.7.5-fork.2` fixes a renderer `ReferenceError: helmdMarkSeq is not defined` inherited from upstream v0.7.5: upstream deleted the counter declaration that `HelmdMark` still incremented, crashing the session header capsule and sidebar tab title slots so the menu failed to load. This release restores the declaration and adds a `client-hooks` regression check. Upgrade directly from `0.7.5-fork.1`. It syncs upstream v0.7.4's bounded Electron asar reader and preset skill-path fix, and upstream v0.7.5's Case integrity, workbench, streaming, installer, settings and packaging-gate fixes plus the expanded host fixtures (30 → 31 host samples, including exact `0.4.0-rc.1`). First-turn anchoring stays on `agent.ctx.tools.restrict` with the four-tool anchor also applied to the final `getAll(agent)` catalog. It retains the fork's five personas and boost, no Star gate, root shim and build-free distribution, both asar layouts and `original-fs` reading; the reference library remains 379 bodies + 9 indexes. All three tgz assets in the [new Release](https://github.com/Fleey/helm-deepseek-harnessn/releases/tag/v0.7.5-fork.2) are the same prebuilt root package (`helmd`), requiring no install approval.
 > Prefer the Release tgz: a direct `github:` install reads the development manifest and may still hit pnpm's build-permission gate.
 >
 > **Migration**: `0.7.3-fork.1` and earlier do not support DSH `0.4.0-rc.1`; do not grant a version exemption. If Plugin Manager requests a restart, fully quit and reopen DSH NEXT, rather than only refreshing the page. On the actual Electron host `0.7.5-fork.1` checks pass 47/47; the isolated package cold load reports health OK / 14 tools. Full-profile cold starts, live UI interaction and real-model tasks remain unverified.
 >
 > ```bash
 > dsh plugin --profile web remove helmd
-> dsh plugin --profile web add https://github.com/Fleey/helm-deepseek-harnessn/releases/download/v0.7.5-fork.1/helmd.tgz
+> dsh plugin --profile web add https://github.com/Fleey/helm-deepseek-harnessn/releases/download/v0.7.5-fork.2/helmd.tgz
 > ```
 
 > Use a versioned URL (`vX.Y.Z`). `releases/latest/download/*` is a rolling address; as a profile dependency it makes pnpm's lockfile sha512 fail after the next release (`ERR_PNPM_TARBALL_INTEGRITY`). See [install troubleshooting](docs/install-troubleshooting.md).
@@ -221,13 +221,13 @@ See [architecture](docs/architecture.md) and [design principles](docs/principles
 ```bash
 # Update: remove first, then install the target version (never latest/download)
 dsh plugin --profile web remove helmd
-dsh plugin --profile web add https://github.com/Fleey/helm-deepseek-harnessn/releases/download/v0.7.5-fork.1/helmd.tgz
+dsh plugin --profile web add https://github.com/Fleey/helm-deepseek-harnessn/releases/download/v0.7.5-fork.2/helmd.tgz
 
 # Uninstall
 dsh plugin --profile web remove helmd
 ```
 
-If the old installation is named `@adwmc/helm-d`, remove that old package first; new fork assets are named `helmd` internally. Replace `v0.7.5-fork.1` with the target Release tag; do not use `releases/latest/download/*` as a profile dependency.
+If the old installation is named `@adwmc/helm-d`, remove that old package first; new fork assets are named `helmd` internally. Replace `v0.7.5-fork.2` with the target Release tag; do not use `releases/latest/download/*` as a profile dependency.
 
 ## Docs
 
