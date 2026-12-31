@@ -54,6 +54,7 @@
 ### 发布资产
 
 - 本地 Release 候选目录：`/Users/leeyf/Applications/helm/helmd-fixed-package/release-v0.7.5-fork.1/`。3 个同名内容 tgz（`helmd.tgz`、`helm-d.tgz`、`adwmc-helm-d-0.7.5-fork.1.tgz`，均 4655134 字节）SHA-256 均为 `f9880db72b9ae665ad797764641b84569c8ea9d013849ab89a4faa90aeaa544a`；另保留版本化本地副本 `helmd-0.7.5-fork.1.tgz`。资产由已提交的干净工作树经 `pnpm run pack:root` 生成并由 `verify-pack --require-sealed` 复核，未替换任何历史 Release 资产。
+- 已提交并推送至 origin/main（合并提交 `fee6f1d5752c7c1daaa90f208277a05d19760788`，父提交 `24e7928` + 上游 `726021a`）；轻量/附注 tag `v0.7.5-fork.1`（tag 对象 `33627d7`）指向 `fee6f1d`；GitHub Pre-release `v0.7.5-fork.1` 与上述 3 个资产已发布，通过版本化 URL 下载的 sha256 与本地及 GitHub digest 一致。
 - 安装命令为 `dsh plugin --profile web remove helmd` 后 `dsh plugin --profile web add https://github.com/Fleey/helm-deepseek-harnessn/releases/download/v0.7.5-fork.1/helmd.tgz`。若管理器要求重启，完全退出并重新打开 DSH NEXT。不要为旧 `0.7.3-fork.1` 授予版本豁免。
 
 ## [0.7.3-fork.1] — 2026-12-16（适配 DSH 0.3.0-rc.3 · 同步上游 v0.7.3）
