@@ -67,21 +67,21 @@ helm-d 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) �
 
 **前提**：Node >= 22.19，已安装 [`dsh`](https://github.com/deepseek-ai/deepseek-harness) CLI。
 
-> **DSH 0.3.0-rc.3 适配与上游 v0.7.3 同步：`0.7.3-fork.1`**。旧 `0.7.1-fork.4` 不兼容该宿主，不要授予版本豁免。本版按上游 v0.7.3 的宽范围准入 `0.2.3`、`0.3.0` 线（含当前 `0.3.0-rc.3`），并接受实际 Cordis `4.2.1` / Schemastery `3.20.1`。桌面用户可在 Plugins → Add plugin 粘贴下方版本化 tgz URL；若管理器要求重启，应完全退出并重新打开 DSH。
+> **DSH 0.4.0-rc.1 适配与上游 v0.7.5 同步：`0.7.5-fork.1`**。旧 `0.7.3-fork.1` 不兼容当前 DSH NEXT 2.0.31-next（dsh `0.4.0-rc.1` / Cordis `4.3.0` / Schemastery `3.21.0`），不要授予版本豁免。本版在保留历史区间的基础上精确准入 `0.4.0-rc.1`，并接受实际 Cordis `4.3.0` / Schemastery `3.21.0`；`0.4.0` 正式版、`0.4.0-rc.2`、`0.4.1-*` 起仍不准入。桌面用户可在 Plugins → Add plugin 粘贴下方版本化 tgz URL；若管理器要求重启，应完全退出并重新打开 DSH。
 
 ```bash
-dsh plugin --profile web add https://github.com/Fleey/helm-deepseek-harnessn/releases/download/v0.7.3-fork.1/helmd.tgz
+dsh plugin --profile web add https://github.com/Fleey/helm-deepseek-harnessn/releases/download/v0.7.5-fork.1/helmd.tgz
 dsh web
 ```
 
-> **fork 当前版本：`0.7.3-fork.1`**，基于上游 `v0.7.3`（`8927f1c`）。同步首轮工具 `agent.ctx.tools.restrict` 锚定、按会话 agent scope 的工作台工具枚举、CLI 兄弟 standard 定位、证据链修复与 AI 安全参考扩库（AI 安全 17 → 43 篇、总正文 353 → 379、共 388 份 Markdown 含 9 个索引）；保留 fork 的五档 profile 与 boost、无 Star gate、根 shim / 免构建分发、双 asar 布局和 `original-fs` 读取，并按上游 v0.7.3 移除工具描述清洗层。[新版 Release](https://github.com/Fleey/helm-deepseek-harnessn/releases/tag/v0.7.3-fork.1) 的三个 tgz 均为免构建根安装包（包名 `helmd`），不需要批准安装脚本。
+> **fork 当前版本：`0.7.5-fork.1`**，基于上游 `v0.7.5`（`726021a`）。同步上游 v0.7.4 的 Electron 桌面 asar 有界读取与 preset 内 skill 路径修复、上游 v0.7.5 的 Case 完整性/工作台/流式/安装器/设置/封包门禁修复与宿主样本扩充（30 → 31 个宿主样本，含精确 `0.4.0-rc.1`）；首轮工具锚定继续走 `agent.ctx.tools.restrict` 并在最终 `getAll(agent)` 目录应用四工具锚定。保留 fork 的五档 profile 与 boost、无 Star gate、根 shim / 免构建分发、双 asar 布局和 `original-fs` 读取；参考库维持 379 篇正文 + 9 个索引。[新版 Release](https://github.com/Fleey/helm-deepseek-harnessn/releases/tag/v0.7.5-fork.1) 的三个 tgz 均为免构建根安装包（包名 `helmd`），不需要批准安装脚本。
 > 推荐用 Release tgz 安装；直接 `github:` 安装读取仓库开发 manifest，仍可能触发 pnpm 构建许可门禁。
 >
-> **旧版迁移**：`0.7.1-fork.4` 不支持 DSH `0.3.0-rc.3`，不要授予版本豁免。若插件管理器要求重启，请完全退出并重新打开 DSH NEXT，而不是只刷新网页。`0.7.3-fork.1` 实际 Electron 宿主检查为 47/47 PASS，修复包独立冷加载为 health OK / 14 工具；完整 profile 冷启动、页面交互与真实模型任务未验证。
+> **旧版迁移**：`0.7.3-fork.1` 及更早版本不支持 DSH `0.4.0-rc.1`，不要授予版本豁免。若插件管理器要求重启，请完全退出并重新打开 DSH NEXT，而不是只刷新网页。`0.7.5-fork.1` 实际 Electron 宿主检查为 47/47 PASS，修复包独立冷加载为 health OK / 14 工具；完整 profile 冷启动、页面交互与真实模型任务未验证。
 >
 > ```bash
 > dsh plugin --profile web remove helmd
-> dsh plugin --profile web add https://github.com/Fleey/helm-deepseek-harnessn/releases/download/v0.7.3-fork.1/helmd.tgz
+> dsh plugin --profile web add https://github.com/Fleey/helm-deepseek-harnessn/releases/download/v0.7.5-fork.1/helmd.tgz
 > ```
 
 > 安装/更新请使用带 `vX.Y.Z` 的版本化 URL。`releases/latest/download/*` 是滚动地址，写进 profile 依赖后，下次发版会让 pnpm lockfile 的 sha512 失配（`ERR_PNPM_TARBALL_INTEGRITY`）。遇到见 [安装故障排查](docs/install-troubleshooting.md)。
@@ -214,20 +214,20 @@ DSH 会话头部点 `helmd 工作台`，优先打开右侧栏（sidebar 不可�
 
 | 项 | 要求 |
 |---|---|
-| DSH | 历史与上游 v0.7.3 样本覆盖 `0.2.0-rc.1` – `0.2.2-rc.5`、`0.2.3-alpha.1`–`.4`、`0.3.0-alpha.1`/`rc.1`/`rc.2`，本版实际验证 `0.3.0-rc.3` 的 宿主检查与冷加载。`0.2.4` / `0.3.1` 起及其他未验证版本不准入；完整 profile 冷启动与真实模型任务未验证 |
+| DSH | 历史与上游样本覆盖 `0.2.0-rc.1` – `0.2.2-rc.5`、`0.2.3-alpha.1`–`.4`、`0.3.0-alpha.1`/`rc.1`–`rc.5`、`0.4.0-alpha.1`，并按本机实际宿主精确准入 `0.4.0-rc.1`（宿主检查 47/47 PASS + 独立冷加载）。`0.4.0-rc.2` / `0.4.0` 正式版 / `0.4.1-*` / `0.5.0-*` 起及其他未验证版本不准入；完整 profile 冷启动与真实模型任务未验证 |
 | Node | 插件 `>= 22.19.0`；DSH `0.2.3-alpha.1` 要求 `>= 24.9.0`，`.2` 要求 `^24.22.3 || >= 26.13.1` |
 | 平台 | Windows 用 `pwsh`；Linux / macOS 用 `bash`；WSL 通过 `wsl.exe` |
 
 ```bash
 # 更新：先卸载，再装目标版本（不要用 latest/download）
 dsh plugin --profile web remove helmd
-dsh plugin --profile web add https://github.com/Fleey/helm-deepseek-harnessn/releases/download/v0.7.3-fork.1/helmd.tgz
+dsh plugin --profile web add https://github.com/Fleey/helm-deepseek-harnessn/releases/download/v0.7.5-fork.1/helmd.tgz
 
 # 卸载
 dsh plugin --profile web remove helmd
 ```
 
-如旧安装包名是 `@adwmc/helm-d`，先移除该旧包；本 fork 新资产的包名为 `helmd`。把 `v0.7.3-fork.1` 换成目标 Release 的 tag；不要用 `releases/latest/download/*` 作为 profile 依赖。
+如旧安装包名是 `@adwmc/helm-d`，先移除该旧包；本 fork 新资产的包名为 `helmd`。把 `v0.7.5-fork.1` 换成目标 Release 的 tag；不要用 `releases/latest/download/*` 作为 profile 依赖。
 
 ## 文档
 

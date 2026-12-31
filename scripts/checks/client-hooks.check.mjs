@@ -8,6 +8,8 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { repoRoot } from './artifacts.mjs'
 import { createReporter } from './reporter.mjs'
+import { checkClientPolling } from './client-polling.mjs'
+import { checkClientInteractions } from './client-interactions.mjs'
 
 const source = readFileSync(join(repoRoot, 'packages', 'helmd', 'client.js'), 'utf8')
 const report = createReporter('client-hooks')
@@ -39,4 +41,6 @@ await report.check('CaseTab keeps the same hooks when a session binds or closes 
   for (const hook of hooks) assert.ok(hook.index < guard, `${hook[0]} must run before the inactive-case guard`)
 })
 
+await checkClientPolling(report, source)
+await checkClientInteractions(report, source)
 report.finish()

@@ -11,7 +11,7 @@
 | pnpm | `11.7.0`（`package.json#packageManager`） |
 | 宿主 | dsh 已安装才能跑全部 `test:checks` |
 
-当前宿主 manifest 覆盖 dsh `0.2.0-rc.1`–`0.2.2-rc.5`、`0.2.3-alpha.1`–`.4` 及 `0.3.0-alpha.1`/`rc.1`/`rc.2` 共 26 个样本（10 份唯一 standard、9 份唯一 token 契约）。上游 v0.7.3 已验证的宿主组合见其 CHANGELOG；本 fork 的最新验证环境为 DSH NEXT 2.0.29-next / dsh `0.3.0-rc.3` / Cordis 4.2.1 / Schemastery 3.20.1，开发编译依赖仍由 `pnpm-workspace.yaml` 固定在历史 cohort。发布包 preset 的目标哈希由当前宿主 standard 生成；其他宿主安装时由指纹校验与自愈重新生成。
+当前宿主 manifest 覆盖 dsh `0.2.0-rc.1`–`0.2.2-rc.5`、`0.2.3-alpha.1`–`.4`、`0.3.0-alpha.1`/`rc.1`–`rc.5`、`0.4.0-alpha.1` 与 `0.4.0-rc.1` 共 31 个样本（11 份唯一 standard、11 份唯一 token 契约）。上游 v0.7.4 / v0.7.5 已验证的宿主组合见其 CHANGELOG；本 fork 的最新验证环境为 DSH NEXT 2.0.31-next / dsh `0.4.0-rc.1` / Cordis 4.3.0 / Schemastery 3.21.0（Electron 44.11.5 / Node 24.22.3），开发编译依赖仍由 `pnpm-workspace.yaml` 固定在历史 cohort。发布包 preset 的目标哈希由当前宿主 standard 生成；其他宿主安装时由指纹校验与自愈重新生成。
 
 ```bash
 corepack enable
@@ -41,6 +41,14 @@ pnpm test:checks
 - 迁移依据：运行安装的 v0.2.3-alpha.4 `session-data-service-binding`、`session-state-map`、`agent-creation-registry`、`working-directory-context-plugin`。预设从当前 standard 重新生成并继承宿主行；未使用的 Forge、SSH、Computer Use、subagent provider、session panel activities 和 rewind 条目不改。
 - 使用 Node 24.22.3 / pnpm 11.7.0 完成 `pnpm build` → `pnpm typecheck` → `pnpm test:checks`，随后以实际 Electron RunAsNode 执行检查。47 份检查文件不变，旧接口的 SKIP 单独报告。开发 cohort 保持原钉版，运行时证明使用 DSH 0.3.0-rc.1 实际包。
 - Release 使用 `v0.7.1-fork.3`，三个 tgz 均为同一免构建根包，不覆盖旧资产。根封包脚本同时支持 `npm_execpath` 指向 pnpm.cjs 与独立 @pnpm/exe；本机使用原有 Node 生成器完成 repack.ps1 的生成/封印步骤，未运行 Windows 专用脚本。
+
+### DSH 0.4.0-rc.1 与上游 v0.7.4–v0.7.5 同步（0.7.5-fork.1）
+
+- 根入口和主包更新为 `0.7.5-fork.1`：`engines.dsh` / `dsh-settings` / `dsh-tools` 在保留历史区间外准入精确 `0.4.0-alpha.1` 与 `0.4.0-rc.1`；Cordis peer 为 `>=4.2.2-alpha.3 <4.3.0-0 || 4.3.0`，Schemastery 为 `>=3.20.2-alpha.3 <3.21.0-0 || 3.21.0`。`0.4.0-rc.2` / `0.4.0` 正式版 / `0.4.1-*` 仍拒绝；真实宿主 evaluator 断言旧 fork 范围与仅 `0.4.0-alpha.1` 的旧范围被拒，无版本豁免。
+- 跟随上游 v0.7.4 / v0.7.5：Electron asar 改为有界读取（帧 + JSON 头 + 所选条目）并保留 fork `original-fs` 读取与双布局定位；生成 preset 时把 `createRequire(baseUrl)` 改写为 `createRequire(realpath(process.argv[1]) 或 process.argv[1])`；Node CLI 宿主优先使用运行入口旁的兄弟 `dsh-web-app` standard。首轮工具在 `agent.ctx.tools.restrict` 之外，再对最终 `getAll(agent)` 目录应用四工具锚定（仅该 agent，晋升/卸载后恢复）。
+- 合并上游 v0.7.5 的 Case 完整性、工作台、流式、安装器、设置与打包门禁修复；参考库只同步 `native/heap-exploitation.md` 的 #19 修订（总正文仍 379、索引 9）。不引入 fork 已删除的 Star gate 相关文件（`gate.ts`、`gate-flow` / `gate-lifecycle` 检查、`.github`、`SECURITY.md`、`DISCLAIMER*.md`、`docs/install-troubleshooting.md`、`probe/*`）。
+- 宿主样本 26 → 31（新增 `0.3.0-rc.4`、`0.3.0-rc.5`、`0.4.0-alpha.1`、`0.4.0-rc.1` 条目；`0.4.0-rc.1` 与 `0.4.0-alpha.1` 的 standard/token 契约逐字节一致，共用 fixture）；新增 `case-integrity` / `client-polling` / `client-interactions` / `review-regressions` / `updater-integrity` / `updater-readonly` / `repack-guard` 辅助，检查文件仍 47 项（`gate-flow` 随 Star gate 移除）。
+- 实际验证（2026-12-30，Node 24.22.3 / pnpm 11.7.0）：`pnpm build`、`pnpm typecheck`、`pnpm test:preset`、`gen-preset --check` 通过；Node 检查 39 PASS + 8 SKIP；Electron `ELECTRON_RUN_AS_NODE=1 "$DSH_NODE_EXECUTABLE" scripts/checks/run-all.mjs` 为 **47/47 PASS**。`check-sealed` 通过（本机无 pwsh，`repack-guard` 子项 SKIP，其余核验 PASS）。根包 `pack:root` + `verify-pack --require-sealed` PASS（15 文件 / 106 封印 payload 文件 / 391 参考文件），独立冷加载 health OK、无 exemption、首轮四工具、14 工具、`skill_catalog` 3277 bytes、`read_reference(index.md)` 26199 bytes。未验证：实时 GUI 交互、真实模型端到端任务、完整 profile 冷启动、Windows 实机、其他宿主样本逐一冷启动。
 
 ### DSH 0.3.0-rc.3 与上游 v0.7.3 同步（0.7.3-fork.1）
 
@@ -80,6 +88,7 @@ pnpm test:checks
 
 ## 宿主运行时契约
 
+- Case 的证据与结论写入分别使用 Case 目录下的 `.evidence.lock/`、`.findings.lock/` 目录锁，等待超过 10 秒返回错误。进程异常退出后，确认没有写入进程再清理残留锁目录；不要在写入过程中删除锁。相同 basename 的样本在建案前拒绝，需先给工作副本使用不同文件名。
 - 动态 section 必须通过 `literalSection()` 提供 `name`、有限数值 `order`、`text` 和 `interpolate: false`。关闭或撤回时传空文本；直接省略会使新版宿主继续保留旧指令。用户文本和参考正文不能作为宿主模板求值。
 - alpha.4 的 assembly waterfall 不再携带工具，且 `tools.resolve` 已删除；首轮筛选在 `getAll(agent)` / `ToolStep.capture` 前生效。旧式宿主保留 `tools.resolve` 与 assembly 工具路径。Cordis facade 经 `cordis.original` 归一，按原始服务共享包装，通过 effect 在最后一个实例卸载时恢复方法。
 - 首轮输入从已消费 inbox 消息或旧版 `user/message` 提取，排除 runtime-context 与取消输入；不能以日志末尾事件名判断用户是否发起任务。
@@ -106,11 +115,20 @@ pnpm check:refs  # 只校验是否漂移（test:checks 也会跑）
   - `MAINTENANCE.md` 的“当前计数基准：N 个工具”；
   - `README.md` / `README.en.md` 的工具数与工具表；
   - `scripts/checks/tool-catalog.check.mjs` 的必需工具名。
-- GitHub Release 的正文从 `CHANGELOG.md` 当前版本段复制，格式遵循 `docs/release-notes-template.md`（title 统一 `helm-d vX.Y.Z — 主题`、正文单 H1、资产 3 tgz 照实标 sha256）；About 页“更新日志”优先显示 Release body 的 bullet（`/api/helmd/update` 返回 `releaseNotes`），拉不到时回退到内置摘要。
+- GitHub Release 的正文从 `CHANGELOG.md` 当前版本段复制，格式遵循 `docs/release-notes-template.md`（title 统一 `helm-d vX.Y.Z`、正文不重复版本标题，章节用 H2、资产 3 tgz 照实标 sha256）；About 页“更新日志”优先显示 Release body 的 bullet（`/api/helmd/update` 返回 `releaseNotes`），拉不到时回退到内置摘要。
 - **发布后不得替换已上传 asset**：GitHub 允许同名单币覆盖且页面 `published_at` 不变，用户无法察觉（v0.5.1 / v0.5.2 / v0.4.0 / v0.4.2 均有静默重传史）。确需修正就发新版本，或在正文顶部保留「覆盖重打」注记。
-- 发布顺序：改 CHANGELOG → 改版本 → `pnpm build` / `typecheck` / `test:checks` → `repack.ps1` → `verify-pack --require-sealed` → tag + Release。
+- 发布顺序：改 CHANGELOG 与版本 → `pnpm build` / `typecheck` / `test:checks` → 提交并创建 `v<version>` tag → `repack.ps1` → `verify-pack --require-sealed` → 隔离安装验收 → 推送 tag 与 Release。
 
 ## 打包
+
+本地开发包（仓库根目录，输出到 `dist-tgz/dev/`，不可上传为正式 release）：
+
+```powershell
+pwsh -File scripts/repack.ps1 -Development
+node scripts/verify-pack.mjs --tarball dist-tgz/dev/helmd.tgz --require-sealed
+```
+
+正式包要求当前 checkout 干净，HEAD 等于 `v<version>`。保留历史 tgz，已有的同版本 tgz 拒绝覆盖：
 
 ```powershell
 node scripts/gen-preset.mjs
@@ -124,11 +142,11 @@ node scripts/verify-pack.mjs --require-sealed
 
 1. `git status` 干净
 2. `pnpm build` + `typecheck` + `test:checks`
-3. `repack.ps1`
-4. `verify-pack --require-sealed`
+3. 提交版本变更并 `git tag v<version>`，HEAD 必须等于该 tag
+4. `repack.ps1`，再执行 `verify-pack --require-sealed`
 5. 隔离 profile 安装 + 冷启动
-6. `git tag v<version>`；版本合法 SemVer（禁止 `fix` 后缀；prerelease 用 `-alpha.N` 并标 `--prerelease`）
-7. Release 上传 3 tgz；title = `helm-d v<version> — 主题`，正文照 `docs/release-notes-template.md`
+6. 推送提交与 tag；版本合法 SemVer（禁止 `fix` 后缀；prerelease 用 `-alpha.N` 并标 `--prerelease`）
+7. Release 上传 3 tgz；title = `helm-d v<version>`，正文照 `docs/release-notes-template.md`
 8. 发布后核验：`releases/tags/v<version>` 的 `assets[].updated_at` 贴近 `published_at`（未发生覆盖重传），版本化 URL HEAD 200
 
 ## 常见故障

@@ -42,7 +42,7 @@ function makeHost(catalog = FULL, scopedEffects = false) {
   const emit = (name, ...args) => { for (const callback of handlers.get(name) ?? []) callback(...args) }
   applyBootstrapFilter(ctx, { shellTools: [SHELL], commonTools: ['read', 'route_task', 'read_reference'], promoteOn: 'either' })
   return {
-    emit, warnings,
+    emit, warnings, ctx,
     disposeEffects() {
       for (const cleanup of effects.toReversed()) cleanup()
       for (const remove of removers.toReversed()) remove()
@@ -163,6 +163,19 @@ await report.check('Cordis effect disposal lifts live restrictions and a dispose
   const after = makeAgent('effect-after')
   host.emit('agent/created', { agent: after.agent })
   assert.equal(after.restriction.calls, 0, 'the removed listener must not restrict a new agent')
+})
+
+await report.check('final catalog also masks agent-local tools and restores after promotion and unload', () => {
+  const host = makeHost([...FULL, 'cua_run_code'])
+  const originalOther = host.ctx.tools.getAll({ id: 'other' })
+  const { agent } = makeAgent('local-tool')
+  host.emit('agent/created', { agent })
+  assert.deepEqual(host.ctx.tools.getAll(agent).map(tool => tool.name), ANCHOR)
+  assert.deepEqual(host.ctx.tools.getAll({ id: 'other' }), originalOther)
+  agent.session.snapshotEvents = () => [{ type: 'tool/call', data: {} }]
+  assert.ok(host.ctx.tools.getAll(agent).some(tool => tool.name === 'cua_run_code'))
+  host.emit('dispose')
+  assert.ok(host.ctx.tools.getAll(agent).some(tool => tool.name === 'cua_run_code'))
 })
 
 report.finish()

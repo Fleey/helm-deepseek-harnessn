@@ -25,7 +25,7 @@
  */
 import { createHash } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
-import { copyFileSync, existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { closeSync, openSync, readSync, copyFileSync, existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -114,22 +114,32 @@ const DESKTOP_ASAR_ENTRIES = [
   'dsh/node_modules/@deepseek-ai/dsh-agent-presets/presets/standard/agent.cordis.yml',
 ]
 
+/** The raw-fs surface needed to parse an archive file byte-by-byte. */
+type RawFs = {
+  openSync: typeof openSync
+  readSync: typeof readSync
+  closeSync: typeof closeSync
+  readFileSync: typeof readFileSync
+}
+
 /**
- * Read the archive FILE as real bytes. Under Electron (the desktop host runs
- * this module in-process) `node:fs` intercepts every path containing `.asar`
- * and treats it as a virtual archive: a well-formed archive reads as its
- * (virtual) contents and a malformed one THROWS "Invalid package" instead of
- * returning bytes. `original-fs` is Electron's unpatched fs and always reads
- * the real file. Plain Node has no such module and keeps `node:fs`.
+ * Under Electron (the desktop host runs this module in-process) `node:fs`
+ * intercepts every path containing `.asar` and treats it as a virtual archive:
+ * opening the archive FILE as raw bytes fails or reads virtual contents.
+ * `original-fs` is Electron's unpatched fs and always reads the real file.
+ * Plain Node has no such module and keeps `node:fs`.
  */
-function archiveReadFileSync(path: string): Buffer {
+function archiveRawFs(): RawFs | undefined {
   if (process.versions.electron !== undefined) {
     try {
-      const ofs = (process as unknown as { getBuiltinModule?: (name: string) => { readFileSync?: (p: string) => Buffer } }).getBuiltinModule?.('original-fs')
-      if (ofs?.readFileSync) return ofs.readFileSync(path)
+      const ofs = (process as unknown as { getBuiltinModule?: (name: string) => RawFs | undefined }).getBuiltinModule?.('original-fs')
+      if (
+        ofs && typeof ofs.openSync === 'function' && typeof ofs.readSync === 'function'
+        && typeof ofs.closeSync === 'function' && typeof ofs.readFileSync === 'function'
+      ) return ofs
     } catch { /* fall through to node:fs */ }
   }
-  return readFileSync(path)
+  return undefined
 }
 
 /**
@@ -141,50 +151,52 @@ function archiveReadFileSync(path: string): Buffer {
  * callers fall through to the next probe instead of failing the boot.
  */
 export function readAsarEntry(archive: string, entry: string): string | null {
-  let buf: Buffer
-  try { buf = archiveReadFileSync(archive) } catch { return null }
-  const jsonStart = buf.indexOf('{"files"')
-  if (jsonStart < 0) return null
-  // Brace-match the map: it is one JSON object and may contain braces in strings.
-  let depth = 0, end = -1, inStr = false, esc = false
-  for (let i = jsonStart; i < buf.length; i++) {
-    const c = buf[i]
-    if (inStr) {
-      if (esc) esc = false
-      else if (c === 0x5c) esc = true
-      else if (c === 0x22) inStr = false
-      continue
+  const parts = entry.split(/[/\\]/)
+  if (parts.some(part => !part || part === '.' || part === '..')) return null
+  // Raw archive bytes first: bounded to the frame, the JSON header and the one
+  // selected entry — never the whole file. Under Electron `node:fs` virtualizes
+  // `.asar` paths, so the path-based open and the siblings `.unpacked` read use
+  // `original-fs`; the fd-based reads stay on `node:fs` (same fd, no path
+  // virtualization) so callers can observe and bound them.
+  const raw = archiveRawFs()
+  const open = raw?.openSync ?? openSync
+  const close = raw?.closeSync ?? closeSync
+  const readFile = raw?.readFileSync ?? readFileSync
+  let fd: number | undefined
+  try {
+    fd = open(archive, 'r')
+    const frame = Buffer.alloc(16)
+    if (readSync(fd, frame, 0, 16, 0) !== 16 || frame.readUInt32LE(0) !== 4) return null
+    const headerSize = frame.readUInt32LE(4)
+    const jsonSize = frame.readUInt32LE(12)
+    if (jsonSize > 16 * 1024 * 1024 || headerSize < jsonSize + 8 || headerSize > 16 * 1024 * 1024 + 16) return null
+    const json = Buffer.alloc(jsonSize)
+    if (readSync(fd, json, 0, jsonSize, 16) !== jsonSize) return null
+    let node: { files?: Record<string, unknown>; size?: number; offset?: string; unpacked?: boolean } = JSON.parse(json.toString('utf8'))
+    for (const part of parts) {
+      if (!node?.files || !Object.hasOwn(node.files, part)) return null
+      const child = node.files[part]
+      if (!child || typeof child !== 'object') return null
+      node = child
     }
-    if (c === 0x22) inStr = true
-    else if (c === 0x7b) depth++
-    else if (c === 0x7d && --depth === 0) { end = i + 1; break }
-  }
-  if (end < 0) return null
-  let header: { files?: Record<string, unknown> }
-  try { header = JSON.parse(buf.slice(jsonStart, end).toString('utf8')) } catch { return null }
-  // The map nests as directory → { files: { children } } per level; a file entry
-  // carries size/offset directly.
-  let map: unknown = header.files
-  let node: unknown = null
-  for (const part of entry.split(/[/\\]/)) {
-    if (map === null || typeof map !== 'object') return null
-    node = (map as Record<string, unknown>)[part]
-    if (node === null || node === undefined || typeof node !== 'object') return null
-    map = (node as { files?: unknown }).files
-  }
-  if (node === null || typeof node !== 'object') return null
-  const record = node as { size?: unknown; offset?: unknown; unpacked?: unknown }
-  if (typeof record.size !== 'number') return null
-  if (record.unpacked === true) {
-    // asarUnpack entries live as real files beside the archive. The sibling
-    // path still contains `.asar`, so under Electron it must also bypass the
-    // virtual-archive wrapper.
-    try { return archiveReadFileSync(join(archive + '.unpacked', ...entry.split(/[/\\]/))).toString('utf8') } catch { return null }
-  }
-  const base = (end + 3) & ~3
-  const start = base + Number(record.offset)
-  if (start + record.size > buf.length) return null
-  return buf.slice(start, start + record.size).toString('utf8')
+    if (typeof node.size !== 'number' || !Number.isSafeInteger(node.size) || node.size < 0 || node.size > 16 * 1024 * 1024) return null
+    if (node.unpacked === true) {
+      // asarUnpack entries live as real files beside the archive. The sibling
+      // path still contains `.asar`, so under Electron it must bypass the
+      // virtual-archive wrapper.
+      try { return readFile(join(archive + '.unpacked', ...parts), 'utf8') } catch { return null }
+    }
+    const offset = Number(node.offset)
+    if (!Number.isSafeInteger(offset) || offset < 0) return null
+    const bytes = Buffer.alloc(node.size)
+    if (readSync(fd, bytes, 0, bytes.length, 8 + headerSize + offset) !== bytes.length) return null
+    return bytes.toString('utf8')
+  } catch { /* not a raw archive (e.g. Electron virtual directory) — fall through */ }
+  finally { if (fd !== undefined) close(fd) }
+  // Electron's fs layer serves `.asar` contents as a virtual directory and the
+  // archive path itself unreadable; the joined entry path resolves there (and
+  // for real fixture directories in plain Node).
+  try { return readFileSync(join(archive, ...parts), 'utf8') } catch { return null }
 }
 
 /**
@@ -280,13 +292,11 @@ function hostStandardFromCli(): string | null {
 function locateHostStandard(): string | null {
   const env = process.env.DSH_HOST_STANDARD_YML
   if (env && existsSync(env)) return env
-  // A plain Node CLI host is the package named by argv[1]. Its sibling
-  // dsh-web-app is authoritative even when an unrelated desktop app is also
-  // installed; only the Electron binary itself may self-anchor its archive.
+  // A Node CLI must not inherit the standard of a separate desktop install:
+  // its sibling dsh-web-app is authoritative even when an unrelated desktop
+  // app is installed; only the Electron binary may self-anchor its archive.
   const fromCli = hostStandardFromCli()
-  if (fromCli !== null && process.versions.electron === undefined) return fromCli
-  // Desktop installs first: the bundled host inside app.asar is the one that
-  // actually loads the plugin, and an npm-global dsh beside it is unrelated.
+  if (!process.versions.electron && fromCli !== null) return fromCli
   for (const archive of desktopAsarCandidates()) {
     for (const entry of DESKTOP_ASAR_ENTRIES) {
       if (readAsarEntry(archive, entry) !== null) return `${archive}!${entry}`
@@ -669,7 +679,9 @@ export function apply(ctx: Context, config?: unknown): void {
   // settings page) wins over the workbench-edited settings.json until the next
   // workbench save. Absent config (row without a config section) keeps the file.
   if (config !== undefined && config !== null && typeof config === 'object') {
-    try { saveSettings(config) } catch { /* settings must never block boot */ }
+    try { saveSettings(config) } catch (error) {
+      console.warn('[helmd-health] settings were not saved:', error instanceof Error ? error.message : String(error))
+    }
   }
   // tools 必须在列：api-routes 的 /api/helmd/tools 读 ctx.tools，cordis 的注入守卫
   // 会对未声明的服务抛 `cannot get property "tools" without inject`（路由处理器

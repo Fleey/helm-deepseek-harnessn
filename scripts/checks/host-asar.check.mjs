@@ -23,6 +23,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { distDir, distReady } from './artifacts.mjs'
 import { createReporter, skip } from './reporter.mjs'
+import { checkBoundedAsar } from './review-regressions.mjs'
 
 // The committed archive fixture supplies the host; only the build is required,
 // so a machine without an npm-global dsh still exercises this contract.
@@ -51,6 +52,9 @@ const archive = join(fixtures, 'desktop-app.asar')
 const ENTRY = 'dsh/node_modules/@deepseek-ai/dsh-web-app/presets/standard.patch.yml'
 // DSH NEXT 2.0.23+ packs the CLI package as the archive root (no dsh/ prefix).
 const ENTRY_FLAT = 'node_modules/@deepseek-ai/dsh-web-app/presets/standard.patch.yml'
+await checkBoundedAsar(report, readAsarEntry, archive, ENTRY)
+const generator = await import(pathToFileURL(join(here, '..', 'gen-preset.mjs')).href)
+await checkBoundedAsar(report, generator.readAsarEntry, archive, ENTRY)
 const oldest = manifest.hosts[0]
 // This archive is a captured desktop 0.2.2-rc.5 install. Newer npm hosts
 // have their own published-standard fixtures in the manifest.
@@ -89,7 +93,11 @@ await report.check('an unpacked entry is read from the app.asar.unpacked sibling
     // Hand-built minimal archive: the shipped reader ignores the pickled frame,
     // so the frame bytes are placeholders; what matters is the map and the flag.
     const json = JSON.stringify({ files: { 'a.txt': { size: 5, offset: '0', unpacked: true } } })
-    const frame = Buffer.from([4, 0, 0, 0, 0x8c, 1, 0, 0, 0x88, 1, 0, 0, 0x82, 1, 0, 0])
+    const frame = Buffer.alloc(16)
+    frame.writeUInt32LE(4, 0)
+    frame.writeUInt32LE(Math.ceil((json.length + 8) / 4) * 4, 4)
+    frame.writeUInt32LE(frame.readUInt32LE(4) - 4, 8)
+    frame.writeUInt32LE(json.length, 12)
     const arc = join(home, 'x.asar')
     rawFs.writeFileSync(arc, Buffer.concat([frame, Buffer.from(json)]))
     mkdirSync(join(home, 'x.asar.unpacked'), { recursive: true })
@@ -111,6 +119,18 @@ try {
     env: { ...process.env, DSH_HOST_STANDARD_YML: join(fixtures, oldest.standard.fixture) },
   })
   writeFileSync(patchPath, readFileSync(join(home, 'old', 'preset.generated.patch.yml'), 'utf8'), 'utf8')
+  // A preset generated for the archived newest fixture, independent of the
+  // shipped snapshot (which targets whichever host built the package).
+  const matchedPreset = join(home, 'matched-newest.patch.yml')
+  execFileSync(process.execPath, [join(here, '..', 'gen-preset.mjs'), '--out', matchedPreset], {
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      DSH_HOST_STANDARD_YML: join(fixtures, newest.standard.fixture),
+      DSH_HOST_VERSION: newest.version,
+      DSH_DESKTOP_APP_ASAR: '',
+    },
+  })
 
   process.env.DSH_DESKTOP_APP_ASAR = archive
   delete process.env.DSH_HOST_STANDARD_YML
@@ -143,14 +163,7 @@ try {
     // fails with ENOENT, so read through original-fs and write the raw image.
     rawFs.writeFileSync(join(resources, 'app.asar'), archiveBytes(archive))
     const presetProbe = join(anchor, 'preset.patch.yml')
-    // The archive is pinned to rc.5, while the release baseline may target a
-    // newer host. Generate its matching preset instead of mixing both versions.
-    const matching = join(anchor, 'matching-preset')
-    execFileSync(process.execPath, [join(here, '..', 'gen-preset.mjs'), '--out', matching], {
-      encoding: 'utf8',
-      env: { ...process.env, DSH_HOST_STANDARD_YML: join(fixtures, newest.standard.fixture), DSH_HOST_VERSION: newest.version },
-    })
-    copyFileSync(join(matching, 'preset.generated.patch.yml'), presetProbe)
+    copyFileSync(matchedPreset, presetProbe)
     const probe = join(anchor, 'probe.mjs')
     writeFileSync(probe, [
       "import { pathToFileURL } from 'node:url'",
@@ -171,18 +184,44 @@ try {
     assert.equal(parsed.status, 'OK', 'the shipped artifact must match the self-anchored host')
   })
 
-  // A CLI launched host names its exact package tree in process.argv[1].
-  // npm-flat and pnpm's virtual store put dsh-web-app beside that tree, which
-  // does not have to be in PATH or under a standard global install prefix.
-  await report.check('a CLI-launched host locates its sibling standard in npm-flat and pnpm layouts', () => {
+  // Electron's fs layer serves .asar contents as a virtual directory and makes
+  // the archive path itself unreadable. Node cannot reproduce that with a real
+  // asar file, so a directory named *.asar stands in: raw reads throw EISDIR,
+  // only the virtual entry path resolves. This is the shape that failed under
+  // the desktop host while plain-Node checks stayed green.
+  await report.check('an Electron-style directory archive is read through its virtual path', () => {
+    const fake = join(home, 'electron-app.asar')
+    const target = join(fake, ...ENTRY.split('/'))
+    mkdirSync(dirname(target), { recursive: true })
+    copyFileSync(join(fixtures, newest.standard.fixture), target)
+    assert.equal(readAsarEntry(fake, ENTRY), readFileSync(target, 'utf8'))
+    const out = join(home, 'electron-gen')
+    execFileSync(process.execPath, [join(here, '..', 'gen-preset.mjs'), '--out', out], {
+      encoding: 'utf8',
+      env: { ...process.env, DSH_DESKTOP_APP_ASAR: fake, DSH_HOST_STANDARD_YML: '', HELMD_PRESET_PATCH: '' },
+    })
+    const generated = readFileSync(join(out, 'preset.generated.patch.yml'), 'utf8')
+    assert.match(generated, new RegExp(`^# gen-preset: host=${newest.standard.sha256}`))
+  })
+
+  // CLI-launched hosts (npm-flat and pnpm's virtual store) name the running
+  // dsh entry in process.argv[1]; the sibling dsh-web-app package must be found
+  // without env overrides so an isolated install self-heals on boot. A CLI host
+  // also prefers its own sibling standard over an installed desktop archive
+  // (the desktop app is unrelated to the host that actually loads the plugin).
+  await report.check('a CLI-launched host prefers its sibling standard over an available desktop (flat and pnpm layouts)', () => {
     const presetProbe = join(home, 'cli-preset.patch.yml')
     const fixture = join(fixtures, newest.standard.fixture)
+    // Start from a preset generated for the OLD host, so the CLI sibling
+    // standard drives a real HOST_UPGRADED repair and the located path must be
+    // handed to the heal child (argv-only layout, no global dsh on PATH).
     copyFileSync(join(home, 'old', 'preset.generated.patch.yml'), presetProbe)
+    const priorArgv = process.argv[1]
+    process.env.PATH = ''
     process.env.DSH_HOST_STANDARD_YML = ''
-    process.env.DSH_DESKTOP_APP_ASAR = ''
+    process.env.DSH_DESKTOP_APP_ASAR = archive
     process.env.HELMD_PRESET_PATCH = presetProbe
     delete process.env.HELMD_AUTO_HEAL
-    const priorArgv = process.argv[1]
     try {
       const flatRoot = join(home, 'flat')
       const flatPkg = join(flatRoot, 'node_modules', '@deepseek-ai', 'dsh')
@@ -220,7 +259,7 @@ try {
       ].join('\n'), 'utf8')
       const run = (entry) => JSON.parse(execFileSync(process.execPath, [probe, entry], {
         encoding: 'utf8',
-        env: { ...process.env, PATH: '', DSH_DESKTOP_APP_ASAR: '', DSH_HOST_STANDARD_YML: '', HELMD_PRESET_PATCH: presetProbe, HELMD_AUTO_HEAL: '' },
+        env: { ...process.env, PATH: '', DSH_HOST_STANDARD_YML: '', HELMD_PRESET_PATCH: presetProbe, HELMD_AUTO_HEAL: '' },
       }))
       const flat = run(flatEntry)
       assert.equal(flat.hostPath, realpathSync(flatHost), 'flat npm layout must resolve the realpath sibling dsh-web-app standard')
@@ -229,6 +268,15 @@ try {
       const pnpm = run(join(linkedScope, 'dsh', 'lib', 'bin.js'))
       assert.equal(pnpm.hostPath, realpathSync(storeHost), 'pnpm layout must resolve the realpath sibling standard')
       assert.equal(pnpm.status, 'OK', `pnpm layout host must match the regenerated preset, got ${pnpm.status}`)
+
+      // Fork regression: start from an old-host preset so the CLI sibling
+      // standard drives an actual HOST_UPGRADED repair, and the located path
+      // is handed to the heal child (argv-only layout).
+      copyFileSync(join(home, 'old', 'preset.generated.patch.yml'), presetProbe)
+      const healed = run(flatEntry)
+      assert.equal(healed.hostPath, realpathSync(flatHost))
+      assert.equal(healed.status, 'OK', `flat layout host must heal to OK, got ${healed.status}`)
+      assert.match(healed.autoHeal, /^healed \(HOST_UPGRADED → OK\)/, 'auto-heal must pass the located host to its child')
     } finally {
       process.argv[1] = priorArgv
     }

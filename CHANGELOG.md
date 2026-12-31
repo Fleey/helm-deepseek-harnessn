@@ -4,6 +4,58 @@
 完整发布注记与资产见 [GitHub Releases](https://github.com/ADWMC/helm-d/releases)。
 官方QQ群：**213266664**
 
+## [0.7.5-fork.1] — 2026-12-30（同步上游 v0.7.5 · Electron 自愈修复 · 适配 DSH 0.4.0-rc.1）
+
+### 适配
+
+- 根入口与主包版本同步为 `0.7.5-fork.1`；`engines.dsh` 与 `dsh-settings` / `dsh-tools` peers 在保留历史区间（`0.1.5-rc.1` – `0.3.0-rc.5`）的基础上，跟随上游 v0.7.5 显式准入 `0.4.0-alpha.1`，并按本机实际桌面宿主（DSH NEXT 2.0.31-next / dsh `0.4.0-rc.1` / Cordis `4.3.0` / Schemastery `3.21.0`）精确准入 `0.4.0-rc.1`、Cordis `4.3.0`、Schemastery `3.21.0`；`0.4.0-alpha.2` 起、`0.4.0` 正式版、`0.4.1-*` 与 `0.5.0-*` 仍不准入，无版本豁免。
+- 按上游 v0.7.5 把首轮工具隔离补到最终目录：新版宿主 `agent.ctx.tools.restrict({ allow })` 只收窄继承工具，再对最终 `getAll(agent)` 目录应用四工具锚定（过滤 `bash`/`read`/`route_task`/`read_reference`），晋升或卸载后恢复，其他 Agent 目录不变；fork 的 `ctx.effect` 清理继续覆盖两条路径。
+- 保留 fork 的五档 profile（core / stealth / redteam-max / ds4.1f / gpt-6x）与 boost、无 Star gate（未随上游恢复 `gate.ts` / `/api/helmd/gate` / `HelmdGatePanel` / star 设置项）、根 shim 与零构建分发、双 asar 布局、`original-fs` 归档读取、按挂载包名判定的启动自愈、工作台会话视图与 `TabErrorBoundary`。
+
+### 同步上游 v0.7.4
+
+- **Electron 桌面运行时 asar 读取**：`readAsarEntry()` 改为有界读取——只打开归档、读取 16 字节帧、JSON 头（上限 16 MiB）与所选条目（上限 16 MiB），不再整包读入内存；在 Electron 下打开归档路径与读取 `.unpacked` 兄弟文件走 `original-fs`，不支持的虚拟目录形态回退到 `join(archive, entry)` 的虚拟路径读取。`scripts/gen-preset.mjs` 与包内副本同步。
+- **preset 内 skill 路径解析（issue #18）**：生成 preset 时把宿主 standard 的 `createRequire(baseUrl)` 改写为 `createRequire(realpath(process.argv[1]) 或 process.argv[1])`，修复 helm-d 预设复制进 profile 后 `skill-filesystem.customSkillDirs` 解析不到 `@deepseek-ai/dsh-agent-preset/package.json` 的问题（含 pnpm `.bin` 符号链接布局）。
+- 宿主 standard 定位：Node CLI 运行时优先使用运行入口旁的兄弟 `dsh-web-app` standard，避免被旁装桌面版本抢占；Electron 桌面运行时仍先自锚定 asar。
+
+### 同步上游 v0.7.5
+
+- 宿主样本 26 → 30（新增 `0.3.0-rc.4`、`0.3.0-rc.5`、`0.4.0-alpha.1` 等；新增 standard fixture `9319099c4137`、token 契约 fixture `62c6887b826b` / `7e6dc173d24a`），`peer-range` 区间外样例扩到 `0.4.0-alpha.2` / `0.4.0` / `0.5.0-alpha.1`。
+- Case 完整性：Case 创建原子占用目录并拒绝同名样本覆盖；同 Case 证据与结论写入使用文件锁、证据编号核对磁盘、结论原子替换（Windows 共享冲突有界重试）；结论默认 `candidate`，合并不隐式晋升，分诊继续遵守置信度/证据数/CVSS 约束；中文标题参与结论去重。
+- 工作台：切换会话时撤销旧轮询请求并清空旧数据、忽略过期响应；逐接口保留旧数据并显示失败；标签切换保留表单与筛选（`visited` 持久面板）；资产选择重置、设置草稿保护、缺失安装提示、外链协议白名单（仅 http/https）、关闭错误提示等交互修复。
+- 流式处理保留多文本块事件顺序，减少普通分析文本误判，重试不改写既往消息；移除虚构既往任务历史的运行时注入。
+- 参考回执写入失败返回可见警告并保留正文；封印参考支持省略扩展名与唯一文件名；目录工具拒绝继承属性。
+- 设置写入失败返回错误；更新脚本校验发布资产摘要、兼容 Git Bash 与含单引号路径；正式打包要求版本 tag 与干净源码一致，新增 `repack.ps1 -Development`、`scripts/check-sealed.mjs`、`scripts/verify-machine.mjs`、`scripts/machine-probe.mjs`、`scripts/machine-electron-probe.mjs`。
+- 安装器先校验归档，再通过标准输出创建普通文件；拒绝链接、特殊文件与重复路径，下载与展开均有大小上限。
+- 移除 `references/native/heap-exploitation.md` 中指向被隔离占位包的 `pip install heapinspect`（上游 #19），改为说明从源码运行且勿从 PyPI 安装。
+- 新增检查辅助：`case-integrity`、`client-polling`、`client-interactions`、`review-regressions`、`updater-integrity`、`updater-readonly`、`repack-guard`（`gate-flow` / `gate-lifecycle` 属已移除的 Star gate，不随 fork 引入）。
+
+### 合并裁决（fork 侧保留）
+
+- `packages/helmd/src/index.ts`：跟随上游移除 `registerIcaContext` 注册调用，保留 fork 的 `registerPersona` / `registerBoost`，不恢复 `registerGate`。
+- `packages/helmd/src/api-routes.ts`、`packages/helmd/client.js`：保持无 `/gate` 路由与无 Star gate 浮层；保留 fork 的会话标签栏、`TabErrorBoundary`、六标签工作台与上游 v0.7.5 的持久标签页/轮询取消/错误处理改动。
+- `packages/helmd/src/bootstrap.ts`：上游新增的 `getAll` 最终目录过滤改用 fork 的 `retainCleanup`（优先 `ctx.effect`），与 `restrict` 路径共用清理。
+- `packages/helmd/src/health.ts`、`scripts/gen-preset.mjs`（及包内副本）：采用上游 v0.7.4/v0.7.5 的有界 asar 读取（`openSync`/`readSync`/`closeSync`）并保留 fork 的 `original-fs` 双布局定位与 CLI 优先探测；移除 `Star gate` 相关引用。
+- 未引入 fork 已刻意删除的上游文件：`.github/workflows/ci.yml`、`SECURITY.md`、`docs/install-troubleshooting.md`、`packages/helmd/src/gate.ts`、`scripts/checks/gate-flow.check.mjs`、`scripts/checks/gate-lifecycle.mjs`、`probe/*`。
+- `scripts/checks/review-regressions.mjs` 的二进制传输用例改用 fork 的 `dist/net-fetch.js`（`requestBuffer` 同契约），不恢复 `star-gate.ts`。
+- `scripts/repack.ps1`：跟随上游新增版本 tag/干净源码门禁、`-Development` 输出目录与 `verify-pack --require-sealed` 复核，保留 fork 的最终版资产名 `adwmc-helm-d-<version>.tgz` 与 `helmd.tgz` 别名。
+
+### 验证
+
+- 环境：DSH NEXT 2.0.31-next / dsh `0.4.0-rc.1` / Cordis `4.3.0` / Schemastery `3.21.0` / Electron 44.11.5 / Node 24.22.3 / pnpm 11.7.0；`$DSH_INSTALL_DIR` 指向本机 `/Applications/DSH NEXT.app/Contents/Resources/app.asar`。
+- `pnpm build`（11 包）、`pnpm typecheck`、`pnpm test:preset`、`node scripts/gen-preset.mjs --check`（`gen-preset.mjs` 经 Electron 宿主读 asar，命中 standard `9319099c4137`）退出码 0。
+- Node 检查：`pnpm test:checks` = **39 PASS + 8 SKIP**，退出码 0（SKIP 为需要已安装 dsh 的宿主 seam 层，不计为 PASS）。
+- Electron 检查：`ELECTRON_RUN_AS_NODE=1 "$DSH_NODE_EXECUTABLE" scripts/checks/run-all.mjs` = **47/47 PASS**，退出码 0（含真实 `0.4.0-rc.1` 宿主 evaluator 接受根入口与主包且无 exemption，并断言旧 fork 范围与仅 `0.4.0-alpha.1` 的旧范围被拒；`host-prompt-contract`、`bootstrap-restrict`、`host-asar` 的 Electron 虚拟目录与 CLI 兄弟 standard 用例、`client-hooks` 11 项、`workbench-presence` 5 项均通过）。
+- `node scripts/check-sealed.mjs`：**PASS**（`profiles.dat` / `payload.dat` / `references.dat` 与源码一致，12 文件 tarball 校验通过；本机无 PowerShell，`repack-guard` 子项打印 SKIP，其余子项 PASS）。
+- 封印与根包：`payload.dat` 106 文件、`references.dat` 391 文件（388 Markdown + 3 非 md）、5 档 profile + boost；根包 15 文件，`verify-pack --require-sealed --tarball` PASS（15 文件 / 106 封印 payload 文件 / 无明文 persona/references/scripts），包内 manifest 名 `helmd`、版本 `0.7.5-fork.1`、无 scripts/devDependencies/packageManager。
+- 独立冷加载（解包到全新目录，Electron + 实际宿主依赖 fallback + 内存 Session）：无 exemption 准入；health **OK**（hostFingerprint `9319099c4137`）；首轮 4 工具 `bash/read/read_reference/route_task`；14 个 helmd 工具；`skill_catalog` 3277 bytes、`read_reference(index.md)` 26199 bytes；自解压 `.real/` 成功。未创建 live GUI，不替代用户 profile 重启验证。
+- 未验证：实时 GUI 页面交互、真实模型端到端任务、完整用户 profile 冷启动、Windows 实机；除本次实际测试的 DSH `0.4.0-rc.1` 外，其余历史宿主样本未逐一冷启动。
+
+### 发布资产
+
+- 本地 Release 候选目录：`/Users/leeyf/Applications/helm/helmd-fixed-package/release-v0.7.5-fork.1/`。3 个同名内容 tgz（`helmd.tgz`、`helm-d.tgz`、`adwmc-helm-d-0.7.5-fork.1.tgz`，均 4655134 字节）SHA-256 均为 `f9880db72b9ae665ad797764641b84569c8ea9d013849ab89a4faa90aeaa544a`；另保留版本化本地副本 `helmd-0.7.5-fork.1.tgz`。资产由已提交的干净工作树经 `pnpm run pack:root` 生成并由 `verify-pack --require-sealed` 复核，未替换任何历史 Release 资产。
+- 安装命令为 `dsh plugin --profile web remove helmd` 后 `dsh plugin --profile web add https://github.com/Fleey/helm-deepseek-harnessn/releases/download/v0.7.5-fork.1/helmd.tgz`。若管理器要求重启，完全退出并重新打开 DSH NEXT。不要为旧 `0.7.3-fork.1` 授予版本豁免。
+
 ## [0.7.3-fork.1] — 2026-12-16（适配 DSH 0.3.0-rc.3 · 同步上游 v0.7.3）
 
 ### 适配

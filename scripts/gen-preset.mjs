@@ -38,7 +38,7 @@
  * fails loud rather than emitting a preset the current loader cannot consume.
  */
 import { createDecipheriv, createHash, scryptSync } from 'node:crypto'
-import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { closeSync, openSync, readSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { execSync } from 'node:child_process'
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
@@ -200,70 +200,72 @@ const DESKTOP_ASAR_ENTRIES = [
 ]
 
 /**
+ * Under Electron (RunAsNode) `node:fs` itself intercepts every path containing
+ * `.asar` and treats it as a virtual archive — opening the archive FILE as raw
+ * bytes then fails with ENOENT. `original-fs` is Electron's unpatched fs and
+ * reads the real bytes; plain Node has no such module and keeps `node:fs`.
+ */
+function archiveRawFs() {
+  if (process.versions.electron !== undefined) {
+    try {
+      const ofs = process.getBuiltinModule('original-fs')
+      if (ofs && typeof ofs.openSync === 'function' && typeof ofs.readSync === 'function'
+        && typeof ofs.closeSync === 'function' && typeof ofs.readFileSync === 'function') return ofs
+    } catch { /* fall through to node:fs */ }
+  }
+  return undefined
+}
+
+/**
  * Read one file out of an Electron `app.asar` without dependencies. Layout:
  * a 4-byte LE length, a small pickled frame, the JSON filesystem map, then the
  * file bytes at a 4-byte-aligned base; each entry's `offset` (string past 2 GiB
  * archives) is relative to that base. Map keys carry the packing platform's
  * separator, so lookups split on both. Returns null for anything unreadable.
- *
- * Under Electron (RunAsNode) `node:fs` itself intercepts every path containing
- * `.asar` and treats it as a virtual archive — reading the archive FILE as
- * bytes then fails with ENOENT. `original-fs` is Electron's unpatched fs and
- * reads the real bytes; plain Node has no such module and keeps `node:fs`.
  */
-function archiveReadFileSync(path) {
-  if (process.versions.electron !== undefined) {
-    try {
-      const ofs = process.getBuiltinModule('original-fs')
-      if (ofs?.readFileSync) return ofs.readFileSync(path)
-    } catch { /* fall through to node:fs */ }
-  }
-  return readFileSync(path)
-}
-
 export function readAsarEntry(archive, entry) {
-  let buf
-  try { buf = archiveReadFileSync(archive) } catch { return null }
-  const jsonStart = buf.indexOf('{"files"')
-  if (jsonStart < 0) return null
-  // Brace-match the map: it is one JSON object and may contain braces in strings.
-  let depth = 0, end = -1, inStr = false, esc = false
-  for (let i = jsonStart; i < buf.length; i++) {
-    const c = buf[i]
-    if (inStr) {
-      if (esc) esc = false
-      else if (c === 0x5c) esc = true
-      else if (c === 0x22) inStr = false
-      continue
+  const parts = entry.split(/[/\\]/)
+  if (parts.some(part => !part || part === '.' || part === '..')) return null
+  // Raw archive bytes first: bounded to the frame, the JSON header and the one
+  // selected entry. Under Electron the path-based open and the siblings
+  // `.unpacked` read use `original-fs`; fd-based reads stay on `node:fs`.
+  const raw = archiveRawFs()
+  const open = raw?.openSync ?? openSync
+  const close = raw?.closeSync ?? closeSync
+  const readFile = raw?.readFileSync ?? readFileSync
+  let fd
+  try {
+    fd = open(archive, 'r')
+    const frame = Buffer.alloc(16)
+    if (readSync(fd, frame, 0, 16, 0) !== 16 || frame.readUInt32LE(0) !== 4) return null
+    const headerSize = frame.readUInt32LE(4)
+    const jsonSize = frame.readUInt32LE(12)
+    if (jsonSize > 16 * 1024 * 1024 || headerSize < jsonSize + 8 || headerSize > 16 * 1024 * 1024 + 16) return null
+    const json = Buffer.alloc(jsonSize)
+    if (readSync(fd, json, 0, jsonSize, 16) !== jsonSize) return null
+    let node = JSON.parse(json.toString('utf8'))
+    for (const part of parts) {
+      if (!node?.files || !Object.hasOwn(node.files, part)) return null
+      node = node.files[part]
     }
-    if (c === 0x22) inStr = true
-    else if (c === 0x7b) depth++
-    else if (c === 0x7d && --depth === 0) { end = i + 1; break }
-  }
-  if (end < 0) return null
-  let header
-  try { header = JSON.parse(buf.slice(jsonStart, end).toString('utf8')) } catch { return null }
-  // The map nests as directory → { files: { children } } per level; a file entry
-  // carries size/offset directly.
-  let map = header.files
-  let node = null
-  for (const part of entry.split(/[/\\]/)) {
-    if (map === null || typeof map !== 'object') return null
-    node = map[part]
-    if (node === undefined || node === null || typeof node !== 'object') return null
-    map = node.files
-  }
-  if (node === null || typeof node !== 'object' || typeof node.size !== 'number') return null
-  if (node.unpacked === true) {
-    // asarUnpack entries live as real files beside the archive. The sibling
-    // path still contains `.asar`, so under Electron it must also bypass the
-    // virtual-archive wrapper.
-    try { return archiveReadFileSync(join(archive + '.unpacked', ...entry.split(/[/\\]/))).toString('utf8') } catch { return null }
-  }
-  const base = (end + 3) & ~3
-  const start = base + Number(node.offset)
-  if (start + node.size > buf.length) return null
-  return buf.slice(start, start + node.size).toString('utf8')
+    if (typeof node.size !== 'number' || !Number.isSafeInteger(node.size) || node.size < 0 || node.size > 16 * 1024 * 1024) return null
+    if (node.unpacked === true) {
+      // asarUnpack entries live as real files beside the archive. The sibling
+      // path still contains `.asar`, so under Electron it must bypass the
+      // virtual-archive wrapper.
+      try { return readFile(join(archive + '.unpacked', ...parts), 'utf8') } catch { return null }
+    }
+    const offset = Number(node.offset)
+    if (!Number.isSafeInteger(offset) || offset < 0) return null
+    const bytes = Buffer.alloc(node.size)
+    if (readSync(fd, bytes, 0, bytes.length, 8 + headerSize + offset) !== bytes.length) return null
+    return bytes.toString('utf8')
+  } catch { /* not a raw archive (e.g. Electron virtual directory) — fall through */ }
+  finally { if (fd !== undefined) close(fd) }
+  // Electron's fs layer serves `.asar` contents as a virtual directory and the
+  // archive path itself unreadable; the joined entry path resolves there (and
+  // for real fixture directories in plain Node).
+  try { return readFileSync(join(archive, ...parts), 'utf8') } catch { return null }
 }
 
 /**
@@ -383,14 +385,13 @@ function locateHostStandard() {
     if (!exists(p)) throw new Error(`DSH_HOST_STANDARD_YML points to missing file: ${p}`)
     return p
   }
-  // Desktop installs first: the bundled host inside app.asar is the one that
-  // actually loads the plugin, and an npm-global dsh beside it is unrelated.
+  const fromCli = hostStandardFromCli()
+  if (!process.versions.electron && fromCli !== null) return fromCli
   for (const archive of desktopAsarCandidates()) {
     for (const entry of DESKTOP_ASAR_ENTRIES) {
       if (readAsarEntry(archive, entry) !== null) return `${archive}!${entry}`
     }
   }
-  const fromCli = hostStandardFromCli()
   if (fromCli !== null) return fromCli
   // Older unpacked desktop builds keep their host standard as a direct file.
   const desktop = desktopStandardCandidates()
@@ -558,6 +559,16 @@ function generate(hostText, personaText) {
     ...lines.slice(end),
   ]
   const out = outLines.join('\n')
+    // The host standard resolves its bundled skills relative to `baseUrl` (its
+    // own dsh-web-app package tree). helm-d's preset is copied into a profile
+    // where that base no longer reaches the host install, so resolve from the
+    // running host entry instead. pnpm's .bin shim hands argv[1] a symlink path
+    // whose sibling packages are not visible until realpath'd; Electron's asar
+    // virtual paths pass realpathSync unchanged.
+    .replaceAll(
+      'createRequire(baseUrl)',
+      "createRequire((() => { const fs = process.getBuiltinModule('node:fs'); try { return fs.realpathSync(process.argv[1]) } catch { return process.argv[1] } })())",
+    )
   assertShape(hostText, out, personaText, base)
   return out.replace(/\n*$/, '') + '\n'
 }
@@ -599,6 +610,7 @@ function assertShape(hostText, out, personaText, base) {
 }
 
 // ── main ────────────────────────────────────────────────────────────────────
+function main() {
 const hostYml = locateHostStandard()
 const hostText = readHostStandardText(hostYml)
 const hostHash = createHash('sha256').update(hostText, 'utf8').digest('hex')
@@ -665,3 +677,18 @@ for (const p of outPaths) {
 }
 if (!wroteAny) console.log('nothing to write')
 console.log(`source of truth: ${hostYml}`)
+}
+
+// Compare real paths: macOS tmpdir()/`/var` is a symlink to `/private/var`, and
+// a check that copies the generator under a scratch directory runs it as
+// `<argv[1]>`, which must still count as the entry point.
+function isEntryPoint() {
+  const entry = process.argv[1]
+  if (!entry) return false
+  if (resolve(entry) === fileURLToPath(import.meta.url)) return true
+  try {
+    return realpathSync(entry) === realpathSync(fileURLToPath(import.meta.url))
+  } catch { return false }
+}
+
+if (isEntryPoint()) main()
