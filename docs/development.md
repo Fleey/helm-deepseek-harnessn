@@ -11,7 +11,7 @@
 | pnpm | `11.7.0`（`package.json#packageManager`） |
 | 宿主 | dsh 已安装才能跑全部 `test:checks` |
 
-当前宿主 manifest 覆盖 dsh `0.2.0-rc.1`–`0.2.2-rc.5`、`0.2.3-alpha.1`–`.4`、`0.3.0-alpha.1`/`rc.1`–`rc.5`、`0.4.0-alpha.1` 与 `0.4.0-rc.1` 共 31 个样本（11 份唯一 standard、11 份唯一 token 契约）。上游 v0.7.4 / v0.7.5 已验证的宿主组合见其 CHANGELOG；本 fork 的最新验证环境为 DSH NEXT 2.0.31-next / dsh `0.4.0-rc.1` / Cordis 4.3.0 / Schemastery 3.21.0（Electron 44.11.5 / Node 24.22.3），开发编译依赖仍由 `pnpm-workspace.yaml` 固定在历史 cohort。发布包 preset 的目标哈希由当前宿主 standard 生成；其他宿主安装时由指纹校验与自愈重新生成。
+当前宿主 manifest 覆盖 dsh `0.2.0-rc.1`–`0.2.2-rc.5`、`0.2.3-alpha.1`–`.4`、`0.3.0-alpha.1`/`rc.1`–`rc.5`、`0.4.0-alpha.1` 与 `0.4.0-rc.1`、`0.4.0-rc.2` 共 32 个样本（11 份唯一 standard、11 份唯一 token 契约）。上游 v0.7.4 / v0.7.5 已验证的宿主组合见其 CHANGELOG；本 fork 的最新验证环境为 DSH NEXT 2.0.32-next / dsh `0.4.0-rc.2` / Cordis 4.3.0 / Schemastery 3.21.0（Electron 44.11.5 / Node 24.22.3；`0.4.0-rc.1` 在 DSH NEXT 2.0.31-next 上同样验证过），开发编译依赖仍由 `pnpm-workspace.yaml` 固定在历史 cohort。发布包 preset 的目标哈希由当前宿主 standard 生成；其他宿主安装时由指纹校验与自愈重新生成。
 
 ```bash
 corepack enable
@@ -42,9 +42,15 @@ pnpm test:checks
 - 使用 Node 24.22.3 / pnpm 11.7.0 完成 `pnpm build` → `pnpm typecheck` → `pnpm test:checks`，随后以实际 Electron RunAsNode 执行检查。47 份检查文件不变，旧接口的 SKIP 单独报告。开发 cohort 保持原钉版，运行时证明使用 DSH 0.3.0-rc.1 实际包。
 - Release 使用 `v0.7.1-fork.3`，三个 tgz 均为同一免构建根包，不覆盖旧资产。根封包脚本同时支持 `npm_execpath` 指向 pnpm.cjs 与独立 @pnpm/exe；本机使用原有 Node 生成器完成 repack.ps1 的生成/封印步骤，未运行 Windows 专用脚本。
 
+### DSH 0.4.0-rc.2 适配（0.7.5-fork.3）
+
+- 触发：DSH NEXT 自动升级到 `2.0.32-next`（dsh `0.4.0-rc.2`）后，`helmd@0.7.5-fork.2` 因 `engines.dsh` 只到 `0.4.0-rc.1` 被宿主 `bundle.skipped`，会话头胶囊/工作台入口不加载（`desktop-next.log` 有 “Plugin helmd@0.7.5-fork.2 is incompatible with dsh 0.4.0-rc.2”）。
+- 修复：根入口与主包版本 `0.7.5-fork.3`；`engines.dsh` / `dsh-settings` / `dsh-tools` 追加精确 `0.4.0-rc.2`（`0.4.0-rc.1` 与历史区间保留；Cordis `4.3.0` / Schemastery `3.21.0` 范围不变；`0.4.0-rc.3+`、`0.4.0` 正式版、`0.4.1-*` 仍拒绝）。宿主样本 31 → 32；`0.4.0-rc.2` 的 standard/token 与 `0.4.0-alpha.1`/`0.4.0-rc.1` 逐字节一致，共用 fixture；`peer-range` 的 verified runtime 白名单加入 `0.4.0-rc.2`，并断言 `0.7.5-fork.2` 范围在 rc.2 上仍被真实 evaluator 拒绝。
+- 实际验证（2026-12-31，DSH NEXT 2.0.32-next / dsh `0.4.0-rc.2` / Cordis `4.3.0` / Schemastery `3.21.0` / Electron 44.11.5 / Node 24.22.3）：`pnpm build`、`pnpm typecheck`、`pnpm test:preset`、`gen-preset --check` 通过；Electron 宿主检查 **47/47 PASS**；Node 检查 39 PASS + 8 SKIP；`check-sealed` PASS；根包 `pack:root` + `verify-pack --require-sealed` PASS。
+
 ### DSH 0.4.0-rc.1 与上游 v0.7.4–v0.7.5 同步（0.7.5-fork.1）
 
-- 根入口和主包更新为 `0.7.5-fork.2`（`0.7.5-fork.2` 为渲染进程 `helmdMarkSeq` 修复版，见 CHANGELOG）：`engines.dsh` / `dsh-settings` / `dsh-tools` 在保留历史区间外准入精确 `0.4.0-alpha.1` 与 `0.4.0-rc.1`；Cordis peer 为 `>=4.2.2-alpha.3 <4.3.0-0 || 4.3.0`，Schemastery 为 `>=3.20.2-alpha.3 <3.21.0-0 || 3.21.0`。`0.4.0-rc.2` / `0.4.0` 正式版 / `0.4.1-*` 仍拒绝；真实宿主 evaluator 断言旧 fork 范围与仅 `0.4.0-alpha.1` 的旧范围被拒，无版本豁免。
+- 根入口和主包更新为 `0.7.5-fork.3`（`0.7.5-fork.2` 为渲染进程 `helmdMarkSeq` 修复版；`0.7.5-fork.3` 为 `0.4.0-rc.2` 准入版，见 CHANGELOG）：`engines.dsh` / `dsh-settings` / `dsh-tools` 在保留历史区间外准入精确 `0.4.0-alpha.1`、`0.4.0-rc.1` 与 `0.4.0-rc.2`；Cordis peer 为 `>=4.2.2-alpha.3 <4.3.0-0 || 4.3.0`，Schemastery 为 `>=3.20.2-alpha.3 <3.21.0-0 || 3.21.0`。`0.4.0-rc.3+` / `0.4.0` 正式版 / `0.4.1-*` 仍拒绝；真实宿主 evaluator 断言旧 fork 范围与仅 `0.4.0-alpha.1` 的旧范围被拒，无版本豁免。
 - 跟随上游 v0.7.4 / v0.7.5：Electron asar 改为有界读取（帧 + JSON 头 + 所选条目）并保留 fork `original-fs` 读取与双布局定位；生成 preset 时把 `createRequire(baseUrl)` 改写为 `createRequire(realpath(process.argv[1]) 或 process.argv[1])`；Node CLI 宿主优先使用运行入口旁的兄弟 `dsh-web-app` standard。首轮工具在 `agent.ctx.tools.restrict` 之外，再对最终 `getAll(agent)` 目录应用四工具锚定（仅该 agent，晋升/卸载后恢复）。
 - 合并上游 v0.7.5 的 Case 完整性、工作台、流式、安装器、设置与打包门禁修复；参考库只同步 `native/heap-exploitation.md` 的 #19 修订（总正文仍 379、索引 9）。不引入 fork 已删除的 Star gate 相关文件（`gate.ts`、`gate-flow` / `gate-lifecycle` 检查、`.github`、`SECURITY.md`、`DISCLAIMER*.md`、`docs/install-troubleshooting.md`、`probe/*`）。
 - 宿主样本 26 → 31（新增 `0.3.0-rc.4`、`0.3.0-rc.5`、`0.4.0-alpha.1`、`0.4.0-rc.1` 条目；`0.4.0-rc.1` 与 `0.4.0-alpha.1` 的 standard/token 契约逐字节一致，共用 fixture）；新增 `case-integrity` / `client-polling` / `client-interactions` / `review-regressions` / `updater-integrity` / `updater-readonly` / `repack-guard` 辅助，检查文件仍 47 项（`gate-flow` 随 Star gate 移除）。

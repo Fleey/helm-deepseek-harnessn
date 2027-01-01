@@ -4,7 +4,29 @@
 完整发布注记与资产见 [GitHub Releases](https://github.com/ADWMC/helm-d/releases)。
 官方QQ群：**213266664**
 
-## [0.7.5-fork.2] — 2026-12-30（修复：恢复上游 v0.7.5 误删的 `helmdMarkSeq` 声明 — 菜单/工作台标签不加载）
+## [0.7.5-fork.3] — 2026-12-31（适配 DSH 0.4.0-rc.2 / DSH NEXT 2.0.32-next — 修复 helmd 被新宿主跳过、菜单/工作台不加载）
+
+### 修复
+
+- **触发**：DSH NEXT 自动升级到 `2.0.32-next`（dsh `0.4.0-rc.2` < `0.7.5-fork.2` 的 `engines.dsh` 只声明到精确 `0.4.0-rc.1`）后，`~/.dsh/logs/desktop-next.log` 出现 `bundle.skipped {"bundle":"helmd"}` 与 `Error: Plugin helmd@0.7.5-fork.2 is incompatible with dsh 0.4.0-rc.2`；helmd 未加载，会话头胶囊/工作台入口再次不加载。
+- **修复**：根 `package.json` 与 `packages/helmd/package.json` 升至 `0.7.5-fork.3`；`engines.dsh` 与 `@deepseek-ai/dsh-settings` / `@deepseek-ai/dsh-tools` peers（含 dev 镜像）在 `0.7.5-fork.2` 基础上追加精确 `0.4.0-rc.2`；`0.4.0-rc.1` 与历史区间保留，Cordis `4.3.0` / Schemastery `3.21.0` 范围不变；`0.4.0-rc.3+`、`0.4.0` 正式版、`0.4.1-*` 仍拒绝，无版本豁免。
+- **运行期 API 核对**：在 rc.2 宿主上先跑既有 47 项检查——除 `peer-range` 的 verified runtime 白名单断言外全部通过（含 `host-prompt-contract` 的 restrict 生命周期、`host-asar`、`preset-cross-host`、`ui-tokens`、`client-hooks`），确认运行期无 API 迁移，只需放宽版本准入。
+- **宿主样本 31 → 32**：`scripts/checks/fixtures/dsh-host-manifest.json` 新增 `0.4.0-rc.2` 条目（siblings 钉 `0.4.0-rc.2`、Cordis `4.3.0`、Schemastery `3.21.0`）；其 `standard.patch.yml` 与 token 声明经 npm 包（`@deepseek-ai/dsh-web-app@0.4.0-rc.2`、`@deepseek-ai/dsh-web-frontend@0.4.0-rc.2`、`@deepseek-ai/dsh-client-ui-theme@0.4.0-rc.2`）和本机安装树双源核对，均与 `0.4.0-alpha.1` / `0.4.0-rc.1` 逐字节一致，共用 `host-standard-9319099c4137.patch.yml` 与 `host-tokens-7e6dc173d24a.css`（未新增 fixture 文件）。`peer-range` 的 verified runtime 白名单加入 `0.4.0-rc.2`，并新增断言：`0.7.5-fork.2` 的 `... || 0.4.0-alpha.1 || 0.4.0-rc.1` 范围在 rc.2 上仍被真实宿主 evaluator 拒绝；区间外样例 `0.4.0-rc.2` 改为 `0.4.0-rc.3`。
+- 文档同步：README / README.en 状态块与 DSH 要求、MAINTENANCE、AGENTS、docs/development。
+
+### 验证
+
+- 环境：DSH NEXT 2.0.32-next / dsh `0.4.0-rc.2` / Cordis `4.3.0` / Schemastery `3.21.0` / Electron 44.11.5 / Node 24.22.3 / pnpm 11.7.0。
+- `pnpm build`、`pnpm typecheck`、`pnpm test:preset`、`gen-preset --check` 通过；Electron 宿主检查 **47/47 PASS**（`peer-range` 通过，含真实 evaluator 对新范围准入与 fork.2 范围被拒的断言）；Node 检查 39 PASS + 8 SKIP。
+- `check-sealed` PASS；根包 `pack:root` + `verify-pack --require-sealed` PASS（15 文件 / 106 封印 payload 文件）。
+- 独立冷加载（解包到全新目录 + Electron + 实际宿主依赖 fallback + 内存 Session）：`runtime 0.4.0-rc.2`、`compatibility: accepted without exemption`、`health: OK`（hostFingerprint `9319099c4137`）、首轮 4 工具 `bash/read/read_reference/route_task`、14 个 helmd 工具、`selfExtracted: true`。发布与 profile 升级结果见下方「发布资产」。
+
+### 发布资产
+
+- 本地 Release 候选目录：`/Users/leeyf/Applications/helm/helmd-fixed-package/release-v0.7.5-fork.3/`。3 个同名内容 tgz（`helmd.tgz`、`helm-d.tgz`、`adwmc-helm-d-0.7.5-fork.3.tgz`，均 4655864 字节）SHA-256 均为 `4d5c9bf727b9646c6ca2c25f021ef7854bf4d1b88c1ada03e40ca5cd89317854`；另保留版本化副本 `helmd-0.7.5-fork.3.tgz`。`verify-pack --require-sealed` PASS（15 文件 / 106 封印 payload 文件）。不覆盖 `v0.7.5-fork.1` / `v0.7.5-fork.2` 已发布资产。
+- 安装/升级：`dsh plugin --profile web remove helmd` 后 `dsh plugin --profile web add https://github.com/Fleey/helm-deepseek-harnessn/releases/download/v0.7.5-fork.3/helmd.tgz`；若管理器要求重启，完全退出并重新打开 DSH NEXT。旧 `0.7.5-fork.2` 及更早版本不要用版本豁免绕过，直接升到本版。
+
+## [0.7.5-fork.2] — 2026-12-30（修复：恢复上游 v0.7.5 误删的 `helmdMarkSeq` 声明 — 菜单/工作台标签不加载；已被 0.7.5-fork.3 取代）
 
 ### 修复
 
